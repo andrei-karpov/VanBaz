@@ -101,6 +101,7 @@ public partial class MainWindow : Window
             }
         }
         BasesGrid.ItemsSource = rows;
+        UpdateSortArrows();
         var selected = (selectId == null ? null : rows.FirstOrDefault(r => r.Entry?.Id == selectId)) ?? (selectGroup == null ? null : rows.FirstOrDefault(r => r.GroupKey == selectGroup)) ?? rows.FirstOrDefault(r => r.Entry != null);
         BasesGrid.SelectedItem = selected;
         EmptyPanel.Visibility = catalog.Bases.All(b => LegacyTab.IsChecked == true ? b.Version != "7.7" : b.Version == "7.7") && IsBaseView && term.Length == 0 ? Visibility.Visible : Visibility.Collapsed;

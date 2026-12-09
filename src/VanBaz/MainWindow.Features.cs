@@ -163,18 +163,36 @@ public partial class MainWindow
         if (!AllowTools()) return;
         if (e.Data.GetData("VanBaz.Base") is not string id || FindRow(e.OriginalSource)?.Item is not ListRow target) return;
         var entry = catalog.Bases.FirstOrDefault(b => b.Id == id); if (entry == null) return;
+        e.Handled = true; e.Effects = DragDropEffects.None;
+        if (target.Entry?.Id == id) return;
         string group = target.Entry?.Group ?? (target.GroupKey.StartsWith("group:") ? target.GroupKey[6..] : "");
-        if (target.GroupKey == "@favorites") Commit(() => entry.Favorite = true);
-        else Commit(() =>
+        bool sorted = catalog.Settings.Alphabetical || catalog.Settings.SortColumn.Length > 0;
+        bool saved;
+        if (target.GroupKey == "@favorites")
         {
-            var siblings = SortEntries(catalog.Bases.Where(b => b.Group == group && b.Id != id)).ToList();
-            int index = target.Entry == null ? siblings.Count : siblings.FindIndex(b => b.Id == target.Entry.Id);
-            siblings.Insert(index < 0 ? siblings.Count : index, entry); entry.Group = group;
-            for (int i = 0; i < siblings.Count; i++) siblings[i].Order = i * 256;
-            catalog.Settings.Alphabetical = false; catalog.Settings.SortColumn = "";
-        });
-        UpdateSortArrows();
-        BuildRows(id); e.Handled = true;
+            if (entry.Favorite) return;
+            saved = Commit(() => entry.Favorite = true);
+        }
+        else
+        {
+            if (sorted && entry.Group.Equals(group, StringComparison.OrdinalIgnoreCase)) return;
+            saved = Commit(() =>
+            {
+                var siblings = catalog.Bases.Where(b => b.Group.Equals(group, StringComparison.OrdinalIgnoreCase) && b.Id != id).ToList();
+                if (sorted)
+                {
+                    // Sorting determines the visible position; retain the destination's manual order.
+                    entry.Order = siblings.Select(b => b.Order).DefaultIfEmpty(-256).Max() + 256;
+                    entry.Group = group;
+                    return;
+                }
+                siblings = siblings.OrderBy(b => b.Order).ToList();
+                int index = target.Entry == null ? siblings.Count : siblings.FindIndex(b => b.Id == target.Entry.Id);
+                siblings.Insert(index < 0 ? siblings.Count : index, entry); entry.Group = group;
+                for (int i = 0; i < siblings.Count; i++) siblings[i].Order = i * 256;
+            });
+        }
+        if (saved) { UpdateSortArrows(); BuildRows(id); e.Effects = DragDropEffects.Move; }
     }
     private void BaseFolder_Click(object sender, RoutedEventArgs e)
     {
