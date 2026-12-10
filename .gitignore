@@ -8,6 +8,9 @@
 /AGENTS.md
 *.lnk
 *.pdb
+/website/site/
+/.venv-docs/
+/.cache/
 # Historical research is private; publish only curated documentation.
 /docs/*
 !/docs/CHANGELOG.md

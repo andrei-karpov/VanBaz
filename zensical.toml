@@ -1,0 +1,76 @@
+[project]
+site_name = "ВанБаз"
+site_description = "Руководство по менеджеру информационных баз 1С ВанБаз"
+site_url = "https://andrei-karpov.github.io/VanBaz/"
+docs_dir = "website/docs"
+site_dir = "website/site"
+repo_url = "https://github.com/andrei-karpov/VanBaz"
+repo_name = "andrei-karpov/VanBaz"
+edit_uri = "edit/main/website/docs/"
+extra_css = ["assets/styles.css"]
+nav = [
+  { "Начало работы" = [
+    { "ВанБаз" = "index.md" },
+    { "Установка" = "installation.md" },
+    { "Импорт и перенос" = "migration.md" },
+  ] },
+  { "Работа с программой" = [
+    { "Базы и группы" = "catalog.md" },
+    { "Запуск 1С" = "launch.md" },
+    { "Темы и интерфейс" = "appearance.md" },
+    { "Кэш и файлы профиля" = "cache.md" },
+    { "Обслуживание баз" = "maintenance.md" },
+    { "Платформы и серверные инструменты" = "platforms.md" },
+    { "Данные и обновления" = "data.md" },
+  ] },
+  { "Справка" = [
+    { "Горячие клавиши" = "reference/keyboard.md" },
+    { "Командная строка" = "reference/command-line.md" },
+    { "Типовые ситуации" = "reference/troubleshooting.md" },
+  ] },
+  { "Сайт документации" = "contributing.md" },
+]
+
+[project.theme]
+language = "ru"
+logo = "assets/VanBaz.ico"
+favicon = "assets/VanBaz.ico"
+font = false
+features = [
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.footer",
+  "navigation.top",
+  "navigation.instant",
+  "navigation.instant.progress",
+  "toc.follow",
+  "search.highlight",
+  "content.code.copy",
+  "content.action.edit",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "blue"
+accent = "teal"
+toggle.icon = "lucide/moon"
+toggle.name = "Тёмная тема"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "blue"
+accent = "teal"
+toggle.icon = "lucide/sun"
+toggle.name = "Светлая тема"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.superfences = {}

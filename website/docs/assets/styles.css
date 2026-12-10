@@ -1,0 +1,23 @@
+:root {
+  --md-text-font: "Segoe UI", system-ui, sans-serif;
+  --md-code-font: Consolas, "Cascadia Code", monospace;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #227baa;
+  --md-accent-fg-color: #16836d;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #286d94;
+  --md-accent-fg-color: #68c4ad;
+  --md-typeset-a-color: #7fc4ed;
+}
+
+.md-header__button.md-logo img { width: 1.65rem; height: 1.65rem; }
+.md-typeset h1 { font-weight: 650; letter-spacing: -.025em; }
+.md-typeset h2 { font-weight: 600; }
+.md-typeset table:not([class]) { font-size: .78rem; }
+.md-typeset .md-button { margin: .25rem .4rem .5rem 0; border-radius: .35rem; }
+.md-typeset img { border-radius: .5rem; }
+.md-typeset a:focus-visible { outline: 2px solid var(--md-accent-fg-color); outline-offset: 3px; }
