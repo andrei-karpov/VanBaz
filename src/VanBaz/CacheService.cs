@@ -77,11 +77,16 @@ public static class CacheService
     }
     public static bool ClientsRunning()
     {
-        // Process details can be inaccessible for elevated clients; do not treat them as absent.
+        // Windows can retain terminated entries with no threads. Inaccessible live
+        // clients must still block cleanup, even when their executable cannot be read.
         foreach (var name in new[] { "1cv8", "1cv8c", "1cv7", "1cv7s", "1cv7l" })
         {
             var processes = Process.GetProcessesByName(name);
-            bool found = processes.Length > 0; foreach (var process in processes) process.Dispose();
+            bool found = false;
+            foreach (var process in processes)
+                using (process)
+                    try { found |= process.Threads.Count > 0; }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { found = true; }
             if (found) return true;
         }
         return false;

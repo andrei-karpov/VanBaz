@@ -36,9 +36,15 @@ public partial class MainWindow
         open.IsEnabled = open.Items.OfType<MenuItem>().Any(item => item.IsEnabled);
         ToolTipService.SetShowOnDisabled(clear, true); ToolTipService.SetShowOnDisabled(open, true);
         foreach (var submenu in new[] { clear, open })
-            submenu.ToolTip = string.Join("\n\n", submenu.Items.OfType<MenuItem>().Select(item => item.Header + "\n" + item.ToolTip));
+        {
+            string text = string.Join("\n\n", submenu.Items.OfType<MenuItem>().Select(item => item.Header + "\n" + item.ToolTip));
+            foreach (var item in submenu.Items.OfType<MenuItem>()) item.ToolTip = CacheMenuHint(item.ToolTip?.ToString() ?? "");
+            submenu.ToolTip = CacheMenuHint(text);
+        }
         items.Add(clear); items.Add(open);
     }
+
+    private static TextBlock CacheMenuHint(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 370 };
 
     private void OpenBaseProfileDirectory(BaseEntry entry, bool local)
     {
