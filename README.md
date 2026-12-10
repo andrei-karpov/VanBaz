@@ -1,9 +1,11 @@
 # ВанБаз (VanBaz)
 
-[![Последний релиз](https://img.shields.io/github/v/release/andrei-karpov/VanBaz?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/andrei-karpov/VanBaz/releases/latest)
+[![Последний релиз](https://img.shields.io/github/v/release/andrei-karpov/VanBaz?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/andrei-karpov/VanBaz/releases)
 [![Загрузки файлов релизов](https://img.shields.io/github/downloads/andrei-karpov/VanBaz/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8)](https://github.com/andrei-karpov/VanBaz/releases)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/andrei-karpov/VanBaz#скачать-и-запустить)
-[![.NET Desktop Runtime 8](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/ru-ru/download/dotnet/8.0)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/andrei-karpov/VanBaz#windows-x64)
+[![Linux x64: Ubuntu и Debian](https://img.shields.io/badge/Linux-Ubuntu%20%2F%20Debian%20x64-E95420)](README-LINUX.md)
+[![Windows: .NET Desktop Runtime 8](https://img.shields.io/badge/.NET%20Windows-8-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/ru-ru/download/dotnet/8.0)
+[![Linux: .NET Runtime 10](https://img.shields.io/badge/.NET%20Linux-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/ru-ru/download/dotnet/10.0)
 [![Руководство пользователя](https://img.shields.io/badge/%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F-%D1%87%D0%B8%D1%82%D0%B0%D1%82%D1%8C-4051B5)](https://andrei-karpov.github.io/VanBaz/)
 [![Открытые замечания](https://img.shields.io/github/issues/andrei-karpov/VanBaz?label=%D0%B7%D0%B0%D0%BC%D0%B5%D1%87%D0%B0%D0%BD%D0%B8%D1%8F)](https://github.com/andrei-karpov/VanBaz/issues)
 
@@ -11,11 +13,19 @@
 
 Это идейное продолжение [StartManager 1.4](https://infostart.ru/1c/tools/274485/) автора Alexoniq. Компоновка, меню и действия кнопок приближены к версии 1.4.0.155. Функционал написан с нуля на C# и .NET. Интерфейс Windows использует WPF, Linux использует Avalonia. Проект независимый и не связан с авторами StartManager или фирмой «1С».
 
-Этот README и руководство пользователя ниже описывают Windows-версию. Для нативной версии Ubuntu и Debian x64 подготовлена отдельная [инструкция по установке, переносу каталога и работе в Linux](README-LINUX.md).
+Возможности ниже и основное руководство описывают Windows-версию. Для Ubuntu и Debian x64 есть отдельная [инструкция по установке, переносу каталога и работе в Linux](README-LINUX.md).
 
 [Руководство пользователя](https://andrei-karpov.github.io/VanBaz/) · [Импорт и перенос](https://andrei-karpov.github.io/VanBaz/migration/) · [Горячие клавиши](https://andrei-karpov.github.io/VanBaz/reference/keyboard/)
 
 ## Скачать и запустить
+
+### Ubuntu / Debian x64
+
+[Скачать ВанБаз 0.24.0 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.0/VanBaz-0.24.0-linux-x64.tar.gz) · [Установка и перенос данных](README-LINUX.md)
+
+Нужен [.NET Runtime 10 для Linux x64](https://dotnet.microsoft.com/ru-ru/download/dotnet/10.0). Архив занимает около 9 МБ; среда .NET устанавливается отдельно. Клиент 1С также устанавливается отдельно.
+
+### Windows x64
 
 [Скачать ВанБаз 0.23.7 для Windows x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.23.7/VanBaz-0.23.7-win-x64-portable.zip) · [Все релизы](https://github.com/andrei-karpov/VanBaz/releases)
 

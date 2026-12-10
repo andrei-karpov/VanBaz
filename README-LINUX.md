@@ -2,6 +2,8 @@
 
 ВанБаз Linux x64 ведёт список баз 1С и запускает установленный нативный клиент. В приложении есть группы, поиск, избранное, история, параметры и профили запуска, темы, снимки каталога и инструменты обслуживания баз.
 
+[Скачать ВанБаз 0.24.0 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.0/VanBaz-0.24.0-linux-x64.tar.gz) · [SHA-256](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.0/VanBaz-0.24.0-linux-x64.tar.gz.sha256)
+
 ## Установка и запуск
 
 Нужны Ubuntu или Debian x64 с графическим рабочим столом и **[.NET Runtime 10 для Linux x64](https://dotnet.microsoft.com/ru-ru/download/dotnet/10.0)**. Среда выполнения в архив не входит. Установите её по инструкции Microsoft для [Ubuntu](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-install) или [Debian](https://learn.microsoft.com/dotnet/core/install/linux-debian), выбрав раздел .NET 10 для своей версии дистрибутива. Для приложения достаточно обычного .NET Runtime.

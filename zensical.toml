@@ -12,6 +12,7 @@ nav = [
   { "Начало работы" = [
     { "ВанБаз" = "index.md" },
     { "Установка" = "installation.md" },
+    { "Linux: Ubuntu и Debian" = "linux.md" },
     { "Импорт и перенос" = "migration.md" },
   ] },
   { "Работа с программой" = [
