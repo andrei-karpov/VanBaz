@@ -1,5 +1,12 @@
 # ВанБаз (VanBaz)
 
+[![Последний релиз](https://img.shields.io/github/v/release/andrei-karpov/VanBaz?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/andrei-karpov/VanBaz/releases/latest)
+[![Загрузки файлов релизов](https://img.shields.io/github/downloads/andrei-karpov/VanBaz/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8)](https://github.com/andrei-karpov/VanBaz/releases)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](https://github.com/andrei-karpov/VanBaz#скачать-и-запустить)
+[![.NET Desktop Runtime 8](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/ru-ru/download/dotnet/8.0)
+[![Руководство пользователя](https://img.shields.io/badge/%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F-%D1%87%D0%B8%D1%82%D0%B0%D1%82%D1%8C-4051B5)](https://andrei-karpov.github.io/VanBaz/)
+[![Открытые замечания](https://img.shields.io/github/issues/andrei-karpov/VanBaz?label=%D0%B7%D0%B0%D0%BC%D0%B5%D1%87%D0%B0%D0%BD%D0%B8%D1%8F)](https://github.com/andrei-karpov/VanBaz/issues)
+
 ВанБаз помогает работать со списком баз 1С: запускать Предприятие и Конфигуратор, выбирать платформу, хранить параметры запуска и раскладывать базы по группам.
 
 Это идейное продолжение [StartManager 1.4](https://infostart.ru/1c/tools/274485/) автора Alexoniq. Компоновка, меню и действия кнопок приближены к версии 1.4.0.155. Функционал написан с нуля на C#, .NET 8 и WPF. Проект независимый и не связан с авторами StartManager или фирмой «1С».
