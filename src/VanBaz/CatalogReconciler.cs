@@ -155,7 +155,7 @@ internal sealed class V8iDocument
 
 public static class CatalogReconciler
 {
-    public static string StandardList => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "1C", "1CEStart", "ibases.v8i");
+    public static string StandardList => System.IO.Path.Combine(RuntimePlatform.OneCProfile, "1C", "1CEStart", "ibases.v8i");
     public static bool IsStandardList(string path) => System.IO.Path.GetFullPath(path).Equals(StandardList, StringComparison.OrdinalIgnoreCase);
     public static readonly string[] Choices = { "Пропустить", "Из файла в ВанБаз", "Из ВанБаз в файл" };
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));

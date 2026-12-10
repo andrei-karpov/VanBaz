@@ -28,14 +28,14 @@ public sealed class OfficialListSession
     private OfficialListSession(string userList) => UserList = Path.GetFullPath(userList);
     public static string[] ConfigurationPaths => new[] {
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "1C", "1CEStart", "1cestart.cfg"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "1C", "1CEStart", "1cestart.cfg") };
+        Path.Combine(RuntimePlatform.OneCProfile, "1C", "1CEStart", "1cestart.cfg") };
 
     // Missing configuration/user list is normal on a fresh installation. A missing
     // *referenced* corporate list is an error, never evidence that its bases were deleted.
     public static OfficialListSession Load(string? userList = null, IEnumerable<string>? configurationPaths = null)
     {
         var session = new OfficialListSession(userList ?? CatalogReconciler.StandardList);
-        var seen = new HashSet<string>(IdComparer) { session.UserList };
+        var seen = new HashSet<string>(RuntimePlatform.PathComparer) { session.UserList };
         foreach (var cfg in configurationPaths ?? ConfigurationPaths)
         {
             var bytes = ReadOptional(cfg, 1024 * 1024); if (bytes == null) continue;

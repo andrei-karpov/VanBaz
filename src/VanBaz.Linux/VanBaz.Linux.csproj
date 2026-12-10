@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>VanBaz</AssemblyName>
+    <RootNamespace>VanBaz.Desktop</RootNamespace>
+    <Version>0.24.0</Version>
+    <AvaloniaVersion>12.1.2</AvaloniaVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VanBaz.Core/VanBaz.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Simple" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="$(AvaloniaVersion)" />
+    <AvaloniaResource Include="../VanBaz/Assets/VanBaz.ico" Link="Assets/VanBaz.ico" />
+  </ItemGroup>
+</Project>

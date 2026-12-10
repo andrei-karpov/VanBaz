@@ -13,7 +13,7 @@ public static class BaseProfileDirectories
         if (!Supports(entry)) throw new InvalidOperationException("Каталоги кэша доступны для баз 1С 8 с корректным ID регистрации.");
         string version = entry.Version;
         string edition = version == "8.1" || version.StartsWith("8.1.") ? "1cv81" : version == "8.2" || version.StartsWith("8.2.") ? "1cv82" : "1cv8";
-        string profile = applicationData ?? Environment.GetFolderPath(local ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.ApplicationData);
+        string profile = applicationData ?? (OperatingSystem.IsWindows() ? Environment.GetFolderPath(local ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.ApplicationData) : RuntimePlatform.OneCProfile);
         if (string.IsNullOrWhiteSpace(profile)) throw new IOException("Не удалось определить каталог профиля Windows.");
         string root = ResolveRoot(Path.Combine(profile, "1C", edition));
         string id = Guid.Parse(entry.Id).ToString();

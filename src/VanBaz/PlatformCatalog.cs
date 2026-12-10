@@ -8,7 +8,7 @@ public sealed record PlatformScan(List<PlatformInfo> Platforms, List<string> Err
 public static class PlatformCatalog
 {
     private static readonly SemaphoreSlim ScanGate = new(1, 1);
-    public static IEnumerable<string> StandardRoots() => new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }
+    public static IEnumerable<string> StandardRoots() => !OperatingSystem.IsWindows() ? new[] { "/opt/1cv8", "/opt/1cv8t", "/opt/1C", "/usr/lib/1cv8" } : new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }
         .Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(p => new[] { Path.Combine(p, "1cv8"), Path.Combine(p, "1cv8t") });
     public static List<PlatformInfo> WithinRoots(IEnumerable<PlatformInfo> platforms, IEnumerable<string> custom)
     {
@@ -33,6 +33,7 @@ public static class PlatformCatalog
     }
     public static PlatformScan Scan(IEnumerable<string>? custom = null, bool standard = true, CancellationToken token = default)
     {
+        if (!OperatingSystem.IsWindows()) return RuntimePlatform.ScanUnix(custom, standard, token);
         var roots = new List<string>(); var errors = new List<string>(); var found = new Dictionary<string, PlatformInfo>(StringComparer.OrdinalIgnoreCase);
         if (standard) roots.AddRange(StandardRoots().Where(Directory.Exists));
         roots.AddRange(custom ?? Array.Empty<string>());
@@ -67,6 +68,7 @@ public static class PlatformCatalog
     }
     public static string Architecture(string path)
     {
+        if (!OperatingSystem.IsWindows()) return RuntimePlatform.ElfArchitecture(path);
         using var stream = File.OpenRead(path); using var reader = new BinaryReader(stream);
         if (stream.Length < 64 || reader.ReadUInt16() != 0x5a4d) throw new InvalidDataException("Файл не является Windows EXE: " + path);
         stream.Position = 0x3c; int offset = reader.ReadInt32();

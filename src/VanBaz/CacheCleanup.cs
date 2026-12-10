@@ -9,12 +9,12 @@ public static class CacheCleanup
     public static CacheCleanupPlan Plan(CacheFolder folder)
     {
         string source = Path.GetFullPath(folder.Path), root = Path.GetFullPath(folder.Root);
-        if (!Guid.TryParse(Path.GetFileName(source), out _) || !string.Equals(Path.GetDirectoryName(source), root, StringComparison.OrdinalIgnoreCase)) throw new IOException("Ожидался каталог GUID непосредственно в корне клиентского кэша.");
+        if (!Guid.TryParse(Path.GetFileName(source), out _) || !string.Equals(Path.GetDirectoryName(source), root, RuntimePlatform.PathComparison)) throw new IOException("Ожидался каталог GUID непосредственно в корне клиентского кэша.");
         CacheService.EnsureOrdinaryPath(source);
         var entries = Directory.EnumerateFileSystemEntries(source).ToArray();
-        var paths = entries.Where(p => Directory.Exists(p) && CacheNames.Contains(Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)).ToArray();
+        var paths = entries.Where(p => Directory.Exists(p) && CacheNames.Contains(Path.GetFileName(p), RuntimePlatform.PathComparer)).ToArray();
         foreach (string path in paths) CacheService.EnsureOrdinaryPath(path);
-        return new(folder, Path.Combine(root, "VanBaz.Selective.Quarantine", Path.GetFileName(source)), paths, entries.Except(paths, StringComparer.OrdinalIgnoreCase).ToArray());
+        return new(folder, Path.Combine(root, "VanBaz.Selective.Quarantine", Path.GetFileName(source)), paths, entries.Except(paths, RuntimePlatform.PathComparer).ToArray());
     }
     public static void ClearSelective(CacheFolder folder)
     {
@@ -27,11 +27,11 @@ public static class CacheCleanup
     public static void RestoreSelective(CacheFolder folder)
     {
         string root = Path.GetFullPath(folder.Root), source = Path.GetFullPath(folder.Path), name = Path.GetFileName(source);
-        if (!Guid.TryParse(name, out _) || !string.Equals(Path.GetDirectoryName(source), Path.Combine(root, "VanBaz.Selective.Quarantine"), StringComparison.OrdinalIgnoreCase)) throw new IOException("Карантин находится вне выбранного корня.");
+        if (!Guid.TryParse(name, out _) || !string.Equals(Path.GetDirectoryName(source), Path.Combine(root, "VanBaz.Selective.Quarantine"), RuntimePlatform.PathComparison)) throw new IOException("Карантин находится вне выбранного корня.");
         CacheService.EnsureOrdinaryPath(source);
         string destination = Path.Combine(root, name); CacheService.EnsureOrdinaryPath(destination);
         var paths = Directory.EnumerateFileSystemEntries(source).ToArray();
-        if (paths.Any(p => !Directory.Exists(p) || !CacheNames.Contains(Path.GetFileName(p), StringComparer.OrdinalIgnoreCase))) throw new IOException("В выборочном карантине обнаружены неизвестные объекты. Проверьте каталог вручную.");
+        if (paths.Any(p => !Directory.Exists(p) || !CacheNames.Contains(Path.GetFileName(p), RuntimePlatform.PathComparer))) throw new IOException("В выборочном карантине обнаружены неизвестные объекты. Проверьте каталог вручную.");
         foreach (string path in paths) CacheService.EnsureOrdinaryPath(path);
         var moves = paths.Select(p => (p, Path.Combine(destination, Path.GetFileName(p)))).ToArray();
         foreach (var move in moves) if (Directory.Exists(move.Item2) || File.Exists(move.Item2)) throw new IOException("Не будет заменён новый кэш: " + move.Item2);

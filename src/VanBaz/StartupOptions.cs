@@ -15,7 +15,7 @@ public sealed class StartupOptions
         {
             if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("После параметра каталога нужен путь.");
             string full = Path.GetFullPath(value);
-            if (result.DataFolder != null && !result.DataFolder.Equals(full, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Указаны разные каталоги данных.");
+            if (result.DataFolder != null && !result.DataFolder.Equals(full, RuntimePlatform.PathComparison)) throw new ArgumentException("Указаны разные каталоги данных.");
             result.DataFolder = full;
         }
         void Mode(string value)

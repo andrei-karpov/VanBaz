@@ -73,7 +73,7 @@ public static class FileRecovery
             string path = System.IO.Path.Combine(folder, "operation.json"); if (!File.Exists(path)) continue;
             var bytes = Read(path)!; if (bytes.Length > 65536) throw new InvalidDataException("Слишком большой журнал восстановления.");
             var op = JsonSerializer.Deserialize<RecoveryOperation>(bytes) ?? throw new InvalidDataException("Пустой журнал восстановления."); op.Folder = folder;
-            if (op.Version != 1 || op.Changes == null || op.Changes.Count is < 1 or > 25 || op.Changes.Any(c => c == null || !System.IO.Path.IsPathFullyQualified(c.Path)) || op.Changes.GroupBy(c => c.Path, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new InvalidDataException("Повреждён журнал восстановления.");
+            if (op.Version != 1 || op.Changes == null || op.Changes.Count is < 1 or > 25 || op.Changes.Any(c => c == null || !System.IO.Path.IsPathFullyQualified(c.Path)) || op.Changes.GroupBy(c => c.Path, RuntimePlatform.PathComparer).Any(g => g.Count() > 1)) throw new InvalidDataException("Повреждён журнал восстановления.");
             if (!op.Completed) result.Add(op);
         }
         return result.OrderByDescending(x => x.CreatedUtc).ToList();

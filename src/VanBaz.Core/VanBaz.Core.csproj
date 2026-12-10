@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../VanBaz/Models.cs" Link="Models.cs" />
+    <Compile Include="../VanBaz/WindowGeometry.cs" Link="WindowGeometry.cs" />
+    <Compile Include="../VanBaz/CatalogStore.cs" Link="CatalogStore.cs" />
+    <Compile Include="../VanBaz/CatalogReconciler.cs" Link="CatalogReconciler.cs" />
+    <Compile Include="../VanBaz/CatalogRelocation.cs" Link="CatalogRelocation.cs" />
+    <Compile Include="../VanBaz/V8iImporter.cs" Link="V8iImporter.cs" />
+    <Compile Include="../VanBaz/ImportPrivacy.cs" Link="ImportPrivacy.cs" />
+    <Compile Include="../VanBaz/InfobaseConnection.cs" Link="InfobaseConnection.cs" />
+    <Compile Include="../VanBaz/LaunchService.cs" Link="LaunchService.cs" />
+    <Compile Include="../VanBaz/LaunchArguments.cs" Link="LaunchArguments.cs" />
+    <Compile Include="../VanBaz/LaunchCapabilities.cs" Link="LaunchCapabilities.cs" />
+    <Compile Include="../VanBaz/LaunchBehavior.cs" Link="LaunchBehavior.cs" />
+    <Compile Include="../VanBaz/LaunchProfiles.cs" Link="LaunchProfiles.cs" />
+    <Compile Include="../VanBaz/LaunchProfileExchange.cs" Link="LaunchProfileExchange.cs" />
+    <Compile Include="../VanBaz/WebLaunchOptions.cs" Link="WebLaunchOptions.cs" />
+    <Compile Include="../VanBaz/BaseCreation.cs" Link="BaseCreation.cs" />
+    <Compile Include="../VanBaz/ConfigurationTemplates.cs" Link="ConfigurationTemplates.cs" />
+    <Compile Include="../VanBaz/ConfigurationService.cs" Link="ConfigurationService.cs" />
+    <Compile Include="../VanBaz/ReleaseService.cs" Link="ReleaseService.cs" />
+    <Compile Include="../VanBaz/ListSourceService.cs" Link="ListSourceService.cs" />
+    <Compile Include="../VanBaz/OfficialListSession.cs" Link="OfficialListSession.cs" />
+    <Compile Include="../VanBaz/FileRecovery.cs" Link="FileRecovery.cs" />
+    <Compile Include="../VanBaz/SnapshotService.cs" Link="SnapshotService.cs" />
+    <Compile Include="../VanBaz/StartManagerMigration.cs" Link="StartManagerMigration.cs" />
+    <Compile Include="../VanBaz/FeatureMigration.cs" Link="FeatureMigration.cs" />
+    <Compile Include="../VanBaz/ThemeService.cs" Link="ThemeService.cs" />
+    <Compile Include="../VanBaz/CacheService.cs" Link="CacheService.cs" />
+    <Compile Include="../VanBaz/CacheCleanup.cs" Link="CacheCleanup.cs" />
+    <Compile Include="../VanBaz/BaseProfileDirectories.cs" Link="BaseProfileDirectories.cs" />
+    <Compile Include="../VanBaz/ProfileArchive.cs" Link="ProfileArchive.cs" />
+    <Compile Include="../VanBaz/DeletedBaseService.cs" Link="DeletedBaseService.cs" />
+    <Compile Include="../VanBaz/PlatformCatalog.cs" Link="PlatformCatalog.cs" />
+    <Compile Include="../VanBaz/RuntimePlatform.cs" Link="RuntimePlatform.cs" />
+    <Compile Include="../VanBaz/StartupOptions.cs" Link="StartupOptions.cs" />
+    <Compile Include="../VanBaz/LegacyListFile.cs" Link="LegacyListFile.cs" />
+    <Compile Include="../VanBaz/LegacyIndexService.cs" Link="LegacyIndexService.cs" />
+    <Compile Include="../VanBaz/ExternalListRelocation.cs" Link="ExternalListRelocation.cs" />
+  </ItemGroup>
+</Project>

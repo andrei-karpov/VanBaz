@@ -17,7 +17,7 @@ public static class DeletedBaseService
         if (entry.Kind != "File") throw new ArgumentException("Удаление файла доступно только для файловой базы.");
         if (!Path.IsPathFullyQualified(entry.Location)) throw new ArgumentException("Нужен абсолютный путь базы.");
         string folder = Path.GetFullPath(entry.Location).TrimEnd(Path.DirectorySeparatorChar);
-        if (folder.Equals(Path.GetPathRoot(Path.GetFullPath(entry.Location))!.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) throw new IOException("Нельзя удалять базу из корня диска или сетевой папки.");
+        if (folder.Equals(Path.GetPathRoot(Path.GetFullPath(entry.Location))!.TrimEnd(Path.DirectorySeparatorChar), RuntimePlatform.PathComparison)) throw new IOException("Нельзя удалять базу из корня диска или сетевой папки.");
         string source = Path.Combine(folder, "1Cv8.1CD");
         PlainPath(source);
         string parent = Path.GetDirectoryName(folder) ?? throw new IOException("Нельзя удалять базу из корня диска.");
@@ -43,7 +43,7 @@ public static class DeletedBaseService
         string archive = Path.GetDirectoryName(sourceDirectory)!;
         string expectedRoot = Path.GetDirectoryName(Path.GetDirectoryName(destination)!)!;
         if (Path.GetFileName(source) != "1Cv8.1CD" || Path.GetFileName(destination) != "1Cv8.1CD" ||
-            !string.Equals(Path.GetDirectoryName(archive), expectedRoot, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetDirectoryName(archive), expectedRoot, RuntimePlatform.PathComparison) ||
             !Path.GetFileName(archive).StartsWith(".", StringComparison.Ordinal) || !Path.GetFileName(archive).EndsWith("-Deleted", StringComparison.Ordinal) || !Guid.TryParseExact(Path.GetFileName(sourceDirectory), "N", out _))
             throw new IOException("Некорректный путь сохранённой базы.");
         PlainPath(source); PlainPath(destination);

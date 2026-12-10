@@ -11,6 +11,11 @@ public static class CacheService
 {
     public static IEnumerable<string> Roots()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            foreach (string edition in new[] { "1cv8", "1cv81", "1cv82" }) yield return BaseProfileDirectories.ResolveRoot(Path.Combine(RuntimePlatform.OneCProfile, "1C", edition));
+            yield break;
+        }
         foreach (var special in new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData })
             foreach (var version in new[] { "1cv8", "1cv81", "1cv82" })
                 yield return BaseProfileDirectories.ResolveRoot(Path.Combine(Environment.GetFolderPath(special), "1C", version));
@@ -18,6 +23,7 @@ public static class CacheService
     public static string[] ProfileRoots(string folder, bool local = true, bool roaming = true, string version = "Все")
     {
         string root = Path.GetFullPath(folder); EnsureOrdinaryPath(root);
+        if (!OperatingSystem.IsWindows()) return new[] { "1cv8", "1cv81", "1cv82" }.Where(v => version == "Все" || v == version).Select(v => BaseProfileDirectories.ResolveRoot(Path.Combine(root, ".1cv8", "1C", v))).ToArray();
         if (!Directory.Exists(Path.Combine(root, "AppData"))) throw new IOException("Выберите профиль Windows, содержащий папку AppData.");
         var versions = new[] { "1cv8", "1cv81", "1cv82" }; if (version != "Все" && !versions.Contains(version)) throw new ArgumentException("Неизвестный каталог версии кэша.");
         return new[] { local ? "Local" : "", roaming ? "Roaming" : "" }.Where(p => p.Length > 0).SelectMany(part => versions.Where(v => version == "Все" || v == version).Select(v => BaseProfileDirectories.ResolveRoot(Path.Combine(root, "AppData", part, "1C", v)))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -26,7 +32,7 @@ public static class CacheService
     {
         var names = bases.Where(b => Guid.TryParse(b.Id, out _)).GroupBy(b => Guid.Parse(b.Id)).ToDictionary(g => g.Key, g => g.First().Name);
         var result = new List<CacheFolder>();
-        foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (string root in roots.Distinct(RuntimePlatform.PathComparer))
         {
             try
             {
@@ -64,10 +70,10 @@ public static class CacheService
         string name = Path.GetFileName(folder.Path);
         if (!Guid.TryParse(name, out _)) throw new IOException("Ожидался каталог с GUID базы.");
         string sourceParent = restore ? Path.GetDirectoryName(Path.GetFullPath(folder.Path))! : root, targetParent = restore ? root : quarantine;
-        if (restore && (!string.Equals(Path.GetDirectoryName(sourceParent), root, StringComparison.OrdinalIgnoreCase) || !Path.GetFileName(sourceParent).EndsWith(".Quarantine", StringComparison.Ordinal)))
+        if (restore && (!string.Equals(Path.GetDirectoryName(sourceParent), root, RuntimePlatform.PathComparison) || !Path.GetFileName(sourceParent).EndsWith(".Quarantine", StringComparison.Ordinal)))
             throw new IOException("Карантин находится вне выбранного корня кэша.");
         string source = Path.GetFullPath(folder.Path);
-        if (!Path.GetDirectoryName(source)!.Equals(sourceParent, StringComparison.OrdinalIgnoreCase))
+        if (!Path.GetDirectoryName(source)!.Equals(sourceParent, RuntimePlatform.PathComparison))
             throw new IOException("Каталог находится вне выбранного корня кэша.");
         EnsureOrdinaryPath(source); EnsureOrdinaryPath(targetParent);
         string destination = Path.Combine(targetParent, name);
@@ -77,6 +83,7 @@ public static class CacheService
     }
     public static bool ClientsRunning()
     {
+        if (OperatingSystem.IsLinux()) return ClientProcesses.List().Count > 0;
         // Windows can retain terminated entries with no threads. Inaccessible live
         // clients must still block cleanup, even when their executable cannot be read.
         foreach (var name in new[] { "1cv8", "1cv8c", "1cv7", "1cv7s", "1cv7l" })
@@ -107,7 +114,7 @@ public static class ClientProcesses
             using (process)
                 try
                 {
-                    if (process.SessionId == session && process.ProcessName.ToLowerInvariant() is "1cv8" or "1cv8c" or "1cv7" or "1cv7s" or "1cv7l")
+                    if ((OperatingSystem.IsLinux() ? RuntimePlatform.IsCurrentUserProcess(process.Id) : process.SessionId == session) && process.ProcessName.ToLowerInvariant() is "1cv8" or "1cv8c" or "1cv7" or "1cv7s" or "1cv7l")
                         result.Add(new(process.Id, process.StartTime, process.ProcessName, process.MainWindowTitle));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
@@ -116,7 +123,7 @@ public static class ClientProcesses
     public static void Close(ClientProcess item, bool force)
     {
         using var process = Process.GetProcessById(item.Id);
-        if (process.StartTime != item.Started || process.ProcessName != item.Name || process.SessionId != Process.GetCurrentProcess().SessionId)
+        if (process.StartTime != item.Started || process.ProcessName != item.Name || (OperatingSystem.IsLinux() ? !RuntimePlatform.IsCurrentUserProcess(process.Id) : process.SessionId != Process.GetCurrentProcess().SessionId))
             throw new InvalidOperationException("Процесс уже сменился. Обновите список.");
         if (force) process.Kill();
         else if (!process.CloseMainWindow()) throw new InvalidOperationException("У процесса нет доступного главного окна. Запрос закрытия не отправлен.");

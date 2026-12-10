@@ -16,28 +16,30 @@ public static class LaunchService
         if (client == "Авто" && entry.Client != "Авто") client = entry.Client;
         if (!designer && entry.Kind == "Web") client = "Тонкий клиент";
         string executable = entry.Executable.Trim();
-        string fileName = !designer && (client == "Тонкий клиент" || entry.Kind == "Web") ? "1cv8c.exe" : "1cv8.exe";
+        string thick = RuntimePlatform.ClientName(false), thin = RuntimePlatform.ClientName(true);
+        string fileName = !designer && (client == "Тонкий клиент" || entry.Kind == "Web") ? thin : thick;
         if (executable.Length == 0)
         {
             string requested = entry.Version.Trim().TrimEnd('.', '*');
             var platform = platforms.FirstOrDefault(p => (entry.Architecture == "Авто" || p.Architecture == entry.Architecture) && (requested.Length == 0 || p.Version == requested || p.Version.StartsWith(requested + ".", StringComparison.Ordinal)) &&
-                (requireInstalled ? File.Exists(Path.Combine(p.Directory, fileName)) : fileName == "1cv8c.exe" ? p.ThinClient : p.ThickClient));
+                (requireInstalled ? File.Exists(Path.Combine(p.Directory, fileName)) : fileName == thin ? p.ThinClient : p.ThickClient));
             if (platform == null && requireInstalled) throw new InvalidOperationException("Не найдена платформа " + (requested.Length == 0 ? "1С" : requested) + " с " + fileName + ". Выберите установленную версию или исполняемый файл в свойствах базы.");
             executable = platform == null ? Path.Combine(Path.GetTempPath(), "VanBaz-UnresolvedPlatform", fileName) : Path.Combine(platform.Directory, fileName);
         }
         else
         {
             string chosen = Path.GetFileName(executable);
-            if (!chosen.Equals("1cv8.exe", StringComparison.OrdinalIgnoreCase) && !chosen.Equals("1cv8c.exe", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Выберите 1cv8.exe или 1cv8c.exe из каталога платформы.");
-            if (designer && chosen.Equals("1cv8c.exe", StringComparison.OrdinalIgnoreCase))
-                executable = Path.Combine(Path.GetDirectoryName(executable)!, "1cv8.exe");
+            if (!chosen.Equals(thick, StringComparison.OrdinalIgnoreCase) && !chosen.Equals(thin, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Выберите " + thick + " или " + thin + " из каталога платформы.");
+            if (designer && chosen.Equals(thin, StringComparison.OrdinalIgnoreCase))
+                executable = Path.Combine(Path.GetDirectoryName(executable)!, thick);
             else if (!designer && (client == "Тонкий клиент" || entry.Kind == "Web"))
-                executable = Path.Combine(Path.GetDirectoryName(executable)!, "1cv8c.exe");
+                executable = Path.Combine(Path.GetDirectoryName(executable)!, thin);
             else if (!designer && client is "Толстый клиент" or "Толстый управляемый" or "Обычный режим")
-                executable = Path.Combine(Path.GetDirectoryName(executable)!, "1cv8.exe");
+                executable = Path.Combine(Path.GetDirectoryName(executable)!, thick);
         }
         if (requireInstalled && !File.Exists(executable)) throw new FileNotFoundException("Исполняемый файл платформы не найден: " + executable);
+        if (entry.RunAsAdmin && !OperatingSystem.IsWindows()) throw new InvalidOperationException("Запуск клиента 1С от root отключён. Снимите Windows-флаг запуска от администратора в свойствах базы.");
         var info = new ProcessStartInfo(executable) { UseShellExecute = entry.RunAsAdmin, WorkingDirectory = Path.GetDirectoryName(executable)! };
         if (entry.RunAsAdmin) info.Verb = "runas";
         info.ArgumentList.Add(designer ? "DESIGNER" : "ENTERPRISE");
@@ -86,7 +88,7 @@ public static class LaunchService
         return info;
     }
 
-    public static Process Start(ProcessStartInfo info) => Process.Start(info) ?? throw new InvalidOperationException("Windows не создала процесс 1С.");
+    public static Process Start(ProcessStartInfo info) => Process.Start(info) ?? throw new InvalidOperationException("Не удалось создать процесс 1С.");
     public static ProcessStartInfo BuildCheck(BaseEntry entry, bool repair, bool references, string log, IEnumerable<PlatformInfo> platforms)
     {
         if (entry.Version == "7.7") throw new InvalidOperationException("Проверка 7.7 выполняется в её Конфигураторе.");
@@ -137,6 +139,7 @@ public static class LaunchService
     public static string[] SplitArguments(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return Array.Empty<string>();
+        if (!OperatingSystem.IsWindows()) return RuntimePlatform.SplitArguments(text);
         var pointer = CommandLineToArgvW("vanbaz " + text, out int count);
         if (pointer == IntPtr.Zero) throw new ArgumentException("Не удалось разобрать параметры запуска.");
         try { return Enumerable.Range(1, count - 1).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(pointer, i * IntPtr.Size))!).ToArray(); }

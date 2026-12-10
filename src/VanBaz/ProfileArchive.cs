@@ -7,8 +7,8 @@ namespace VanBaz;
 
 public sealed class ProfileContext
 {
-    public string Roaming { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-    public string Local { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    public string Roaming { get; set; } = RuntimePlatform.OneCProfile;
+    public string Local { get; set; } = OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : RuntimePlatform.OneCProfile;
     public string Edition { get; set; } = "1cv8";
     public string BaseId { get; set; } = "";
     public string UserId { get; set; } = "";
@@ -149,7 +149,7 @@ public static class ProfileArchive
     private static List<ProfileFile> Select(ProfileContext c, IEnumerable<string> keys)
     {
         var available = List(c).ToDictionary(x => x.Key, StringComparer.Ordinal); var selected = keys.Distinct().Select(k => available.TryGetValue(k, out var f) ? f : throw new InvalidDataException("Не задано назначение для " + k)).ToList();
-        if (selected.GroupBy(f => f.Path, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new InvalidDataException("Логические файлы указывают в одно назначение. Проверьте каталоги Local и Roaming.");
+        if (selected.GroupBy(f => f.Path, RuntimePlatform.PathComparer).Any(g => g.Count() > 1)) throw new InvalidDataException("Логические файлы указывают в одно назначение. Проверьте каталоги Local и Roaming.");
         return selected;
     }
     public static string Change(ProfileContext context, IEnumerable<string> keys, string? archive, string recoveryFolder, Func<bool>? clientsRunning = null)
@@ -163,7 +163,7 @@ public static class ProfileArchive
         CacheService.EnsureOrdinaryPath(recoveryFolder); Directory.CreateDirectory(recoveryFolder);
         string backup = Path.Combine(recoveryFolder, "profiles-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8] + ".zip");
         Write(backup, context, before, selected.Where(f => !before.ContainsKey(f.Key)).Select(f => f.Key));
-        var recovery = FileRecovery.Begin(Path.Combine(recoveryFolder, "RecoveryOperations"), archive == null ? "Сброс PFL" : "Восстановление PFL", selected.ToDictionary(f => f.Path, f => incoming?.GetValueOrDefault(f.Key), StringComparer.OrdinalIgnoreCase));
+        var recovery = FileRecovery.Begin(Path.Combine(recoveryFolder, "RecoveryOperations"), archive == null ? "Сброс PFL" : "Восстановление PFL", selected.ToDictionary(f => f.Path, f => incoming?.GetValueOrDefault(f.Key), RuntimePlatform.PathComparer));
         var guards = new List<FileStream>(); var changed = new List<ProfileFile>();
         try
         {
