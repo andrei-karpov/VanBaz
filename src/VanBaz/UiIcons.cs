@@ -92,7 +92,7 @@ public static class UiIcons
         "Конфигуратор" => "▧", "История" => "history",
         "Сохранённые снимки" or "Сохранить снимок каталога" or "Восстановить снимок" => "▤",
         "Переместить в группу" => "move", "Свернуть / развернуть" => "⊞",
-        "Кэш 1С и карантин" => "⌫", _ => "▣"
+        "Кэш 1С и карантин" or "Очистить временные файлы" or "Пользовательский Cache" or "Программный Cache" => "⌫", _ => "▣"
     };
     public static Image Icon(string key) => new() { Source = Drawing(key), Width = 16, Height = 16, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true };
     public static StackPanel Label(string key, string text)

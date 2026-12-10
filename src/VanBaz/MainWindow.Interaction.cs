@@ -168,7 +168,6 @@ public partial class MainWindow
             menu.Items.Add(Item("Переместить в группу…", MoveToGroup_Click, "properties"));
             menu.Items.Add(Item("Назначить версию…", AssignVersion_Click, "v8", "Ctrl+Shift+F8"));
             menu.Items.Add(Item(b.Favorite ? "Убрать из избранного" : "Добавить в избранное", Favorite_Click, "favorite", "F8"));
-            menu.Items.Add(Item("Переименовать…", RenameBase_Click, "properties", "F2"));
             menu.Items.Add(Item("Дублировать запись…", Duplicate_Click, "properties"));
             if (b.Version == "7.7") menu.Items.Add(Item("Очистить / восстановить CDX-индексы…", LegacyIndexes_Click, "legacy"));
             if (b.Kind == "File") menu.Items.Add(Item("Открыть папку базы", BaseFolder_Click, "selected"));
@@ -186,6 +185,8 @@ public partial class MainWindow
                 menu.Items.Add(tools);
             }
             menu.Items.Add(new Separator()); menu.Items.Add(Item("Удалить из списка…", Delete_Click, "delete", "Delete"));
+            AddBaseCacheMenus(menu.Items, b);
+            menu.Items.Add(new Separator()); menu.Items.Add(Item("Переименовать…", RenameBase_Click, "properties", "F2"));
         }
         else if (IsRealGroup)
         {

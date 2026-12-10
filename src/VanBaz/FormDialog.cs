@@ -149,6 +149,7 @@ public class FormDialog : Window
     public bool PasswordChanged(string key) => changedPasswords.Contains(key);
     public string Secret(string key, string original) => changedPasswords.Contains(key) ? SecretStore.Protect(((PasswordBox)fields[key]).Password) : original;
     public bool SetError(string message) { error.Text = message; return false; }
+    public void DefaultToCancel() { accept.IsDefault = false; cancel.IsDefault = true; }
     public void SelectSection(int index)
     {
         navigation.SelectedIndex = index;

@@ -11,6 +11,7 @@ if (args.Length == 2 && args[0] == "--completion-only") { CompletionUi.Run(Path.
 if (args.Length == 2 && args[0] == "--tray-only") { TrayRestoreSmoke.Run(Path.GetFullPath(args[1])); return; }
 if (args.Length == 2 && args[0] == "--buttons-only") { ButtonAudit.Run(Path.GetFullPath(args[1])); return; }
 if (args.Length == 2 && args[0] == "--drag-drop-only") { DragDropSmoke.Run(Path.GetFullPath(args[1])); return; }
+if (args.Length == 2 && args[0] == "--base-cache-only") { BaseCacheSmoke.Run(Path.GetFullPath(args[1])); return; }
 
 if (args.Contains("--clipboard-test")) { NativeClipboardSmoke.Run(false); return; }
 if (args.Contains("--clipboard-read-test")) { NativeClipboardSmoke.Run(true); return; }
