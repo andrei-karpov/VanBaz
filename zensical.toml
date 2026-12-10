@@ -29,7 +29,6 @@ nav = [
     { "Командная строка" = "reference/command-line.md" },
     { "Типовые ситуации" = "reference/troubleshooting.md" },
   ] },
-  { "Сайт документации" = "contributing.md" },
 ]
 
 [project.theme]
