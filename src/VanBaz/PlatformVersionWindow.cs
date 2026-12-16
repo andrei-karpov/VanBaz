@@ -10,7 +10,7 @@ public sealed class PlatformVersionWindow : Window
     public TextBox VersionBox { get; } = new() { Name = "ChosenVersion" };
     public ComboBox ArchitectureBox { get; } = new() { Name = "ChosenArchitecture", ItemsSource = new[] { "Авто", "x86", "x64" }, MinWidth = 100 };
     public Button ApplyButton { get; } = new() { Name = "ApplyPlatformVersion", Content = "Применить", IsDefault = true };
-    public string SelectedVersion => VersionBox.Text.Trim();
+    public string SelectedVersion => PlatformSelector.Normalize(VersionBox.Text);
     public string SelectedArchitecture => ArchitectureBox.SelectedItem as string ?? "Авто";
 
     public PlatformVersionWindow(IEnumerable<PlatformInfo> platforms, string version, string architecture, string baseName)
@@ -35,6 +35,9 @@ public sealed class PlatformVersionWindow : Window
         var newest = new Button { Name = "VersionsDescending", Content = "↓", ToolTip = "Версии по убыванию", Width = 30 };
         ascending.Click += (_, _) => { descending = false; Refresh(); }; newest.Click += (_, _) => { descending = true; Refresh(); };
         tools.Children.Add(ascending); tools.Children.Add(newest);
+        var automatic = new Button { Name = "AutomaticVersion", Content = "Авто", ToolTip = "Снять закрепление версии и EXE. Выбранная разрядность сохранится." };
+        automatic.Click += (_, _) => { Versions.SelectedItem = null; VersionBox.Clear(); VersionBox.Focus(); };
+        tools.Children.Add(automatic);
         var footer = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
         var choiceGrid = new Grid(); choiceGrid.ColumnDefinitions.Add(new()); choiceGrid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var versionPanel = new StackPanel { Margin = new Thickness(0, 0, 10, 0) }; versionPanel.Children.Add(new TextBlock { Text = "Версия (можно указать вручную)", Margin = new Thickness(0, 0, 0, 4) }); versionPanel.Children.Add(VersionBox); choiceGrid.Children.Add(versionPanel);
@@ -48,7 +51,12 @@ public sealed class PlatformVersionWindow : Window
         Versions.Columns.Add(new DataGridTextColumn { Header = "Каталог", Binding = new Binding(nameof(PlatformInfo.Directory)), Width = new DataGridLength(1, DataGridLengthUnitType.Star) }); root.Children.Add(Versions);
         VersionBox.Text = version; ArchitectureBox.SelectedItem = architecture is "x86" or "x64" ? architecture : "Авто";
         Versions.SelectionChanged += (_, _) => { if (Versions.SelectedItem is PlatformInfo item) { VersionBox.Text = item.Version; ArchitectureBox.SelectedItem = item.Architecture; } };
-        VersionBox.TextChanged += (_, _) => Validate(); ArchitectureBox.SelectionChanged += (_, _) => Validate();
+        VersionBox.TextChanged += (_, _) =>
+        {
+            if (Versions.SelectedItem is PlatformInfo item && SelectedVersion != item.Version) Versions.SelectedItem = null;
+            Validate();
+        };
+        ArchitectureBox.SelectionChanged += (_, _) => Validate();
         ApplyButton.Click += (_, _) => { if (Validate()) DialogResult = true; };
         Versions.MouseDoubleClick += (_, e) =>
         {
@@ -71,10 +79,17 @@ public sealed class PlatformVersionWindow : Window
         }
         bool Validate()
         {
-            bool valid = Version.TryParse(SelectedVersion, out var v) && v.Major == 8 && v.Minor >= 0;
+            bool valid = PlatformSelector.Valid(VersionBox.Text);
             ApplyButton.IsEnabled = valid;
-            status.Text = valid ? "Показано установленных платформ: " + Versions.Items.Count + ". Закреплённый путь EXE будет снят."
-                : "Укажите версию 8.x, например 8.3 или 8.3.27.1508.";
+            status.Text = !valid ? "Укажите версию 8.x, например 8.3 или 8.3.27.1508." :
+                (SelectedVersion.Split('.').Length switch
+                {
+                    4 => "Закрепить релиз " + SelectedVersion + ".",
+                    3 => "Использовать только сборки " + SelectedVersion + ".",
+                    2 when Version.Parse(SelectedVersion).Minor >= 3 => "Учесть настройки стартера. Если нет " + SelectedVersion + ", искать более новую 8.x.",
+                    2 => "Использовать только версию " + SelectedVersion + ".",
+                    _ => "Подбирать версию автоматически."
+                }) + " Прежняя привязка к EXE будет снята.";
             return valid;
         }
     }

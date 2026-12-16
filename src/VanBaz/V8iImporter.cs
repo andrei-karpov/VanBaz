@@ -64,7 +64,7 @@ public static class V8iImporter
             {
                 Id = fields.TryGetValue("ID", out var id) && !string.IsNullOrWhiteSpace(id) ? id : new Guid(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(name + "\n" + folder + "\n" + connection))[..16]).ToString(), Name = name, Kind = kind, Location = location,
                 Group = folder, Order = order, V8iFields = importedFields,
-                Version = fields.GetValueOrDefault("Version", "8.3").TrimEnd('*', '.'),
+                Version = PlatformSelector.Normalize(fields.GetValueOrDefault("Version", "")),
                 WindowsAuthentication = fields.GetValueOrDefault("WA", "") switch { "0" => "Нет", "1" => "Да", _ => "Авто" },
                 Client = fields.GetValueOrDefault("App", "Auto") switch { "ThinClient" => "Тонкий клиент", "ThickClient" => "Толстый клиент", _ => "Авто" }
             });

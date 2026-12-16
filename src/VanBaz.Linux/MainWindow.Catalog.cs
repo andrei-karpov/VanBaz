@@ -20,6 +20,7 @@ public sealed partial class MainWindow
         f.Text("version", "Платформа", entry.Version).IsReadOnly = common;
         f.Choice("arch", "Разрядность", entry.Architecture, new[] { "Авто", "x64", "x86" });
         f.PathField("exe", "Исполняемый файл 1С", entry.Executable);
+        if (entry.Version != "7.7") f.Note("Закреплённый файл имеет приоритет. " + PlatformSelector.Hint);
         f.Choice("client", "Клиент", entry.Client, new[] { "Авто", "Обычный режим", "Толстый управляемый", "Тонкий клиент" });
         f.Check("admin", "Флаг Windows «от администратора»", entry.RunAsAdmin);
         f.Note("В Linux клиент запускается от текущего пользователя. При переносе из Windows снимите флаг администратора и выберите нативный 1cv8 / 1cv8c. Серверное подключение: сервер/имя_базы.");
@@ -40,6 +41,7 @@ public sealed partial class MainWindow
         f.Validate = () =>
         {
             if (string.IsNullOrWhiteSpace(f.Value("name"))) throw new ArgumentException("Укажите наименование базы.");
+            if (f.Value("version").Trim() != "7.7") Need(PlatformSelector.Valid(f.Value("version")), "Укажите версию 8.x или оставьте поле пустым.");
             Need(f.Value("name").IndexOfAny(new[] { '\r', '\n', '[', ']' }) < 0, "В наименовании нельзя использовать переводы строк и квадратные скобки.");
             if (f.Value("kind") == "File" && !Path.IsPathFullyQualified(f.Value("location"))) throw new ArgumentException("Для файловой базы нужен абсолютный путь Linux.");
             if (f.Value("kind") == "Server") Need(f.Value("location").LastIndexOf('/') > 0 && !f.Value("location").EndsWith('/'), "Серверное подключение: сервер/имя_базы.");
@@ -47,7 +49,7 @@ public sealed partial class MainWindow
             LaunchArguments.Parse(f.Value("args")); if (!int.TryParse(f.Value("proxyport"), out var port) || port is < 1 or > 65535) throw new ArgumentException("Неверный порт прокси."); return true;
         };
         if (!await f.ShowDialog<bool>(owner ?? this)) return null;
-        entry.Name = f.Value("name").Trim(); entry.Kind = f.Value("kind"); entry.Location = f.Value("location").Trim(); entry.Group = f.Value("group").Trim('/'); entry.Version = f.Value("version").Trim(); entry.Architecture = f.Value("arch"); entry.Executable = f.Value("exe"); entry.Client = f.Value("client"); entry.RunAsAdmin = f.Flag("admin");
+        entry.Name = f.Value("name").Trim(); entry.Kind = f.Value("kind"); entry.Location = f.Value("location").Trim(); entry.Group = f.Value("group").Trim('/'); entry.Version = PlatformSelector.Normalize(f.Value("version")); entry.Architecture = f.Value("arch"); entry.Executable = f.Value("exe"); entry.Client = f.Value("client"); entry.RunAsAdmin = f.Flag("admin");
         entry.UserName = f.Value("user"); entry.DesignerUser = f.Value("duser"); entry.EnterpriseLogin = f.Flag("elogin"); entry.DesignerLogin = f.Flag("dlogin"); entry.ExtraArguments = f.Value("args"); entry.ExternalProcessor = f.Value("epf"); entry.DoubleClickAction = f.Value("double");
         if (f.Value("password").Length > 0) entry.EnterpriseSecret = SecretStore.Protect(f.Value("password")); if (f.Value("dpassword").Length > 0) entry.DesignerSecret = SecretStore.Protect(f.Value("dpassword"));
         entry.Advanced.Language = f.Value("lang"); entry.Advanced.StartupParameter = f.Value("parameter"); entry.Advanced.DataArea = f.Value("area"); entry.Advanced.Taxi = f.Flag("taxi"); entry.Advanced.ClearCache = f.Flag("cache"); entry.Advanced.DisableScheduledJobs = f.Flag("jobs");

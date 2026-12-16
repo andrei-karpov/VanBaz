@@ -14,6 +14,8 @@
     <Compile Include="../VanBaz/ImportPrivacy.cs" Link="ImportPrivacy.cs" />
     <Compile Include="../VanBaz/InfobaseConnection.cs" Link="InfobaseConnection.cs" />
     <Compile Include="../VanBaz/LaunchService.cs" Link="LaunchService.cs" />
+    <Compile Include="../VanBaz/StarterConfiguration.cs" Link="StarterConfiguration.cs" />
+    <Compile Include="../VanBaz/PlatformSelector.cs" Link="PlatformSelector.cs" />
     <Compile Include="../VanBaz/LaunchArguments.cs" Link="LaunchArguments.cs" />
     <Compile Include="../VanBaz/LaunchCapabilities.cs" Link="LaunchCapabilities.cs" />
     <Compile Include="../VanBaz/LaunchBehavior.cs" Link="LaunchBehavior.cs" />

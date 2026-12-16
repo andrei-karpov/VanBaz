@@ -25,7 +25,7 @@ public static class LaunchProfileExchange
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
     private static void Validate(PortableLaunchProfile p)
     {
-        if (p.Format == null || !Regex.IsMatch(p.Format, @"^[A-Za-z][A-Za-z0-9]{0,63}\.LaunchProfile$") || p.SchemaVersion != 1 || string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 200 || p.Name.Any(char.IsControl) || p.Version == null || !Regex.IsMatch(p.Version, @"^(?:7\.7|8\.\d+(?:\.\d+){0,2})$")) throw new InvalidDataException("Неподдерживаемый или повреждённый профиль запуска.");
+        if (p.Format == null || !Regex.IsMatch(p.Format, @"^[A-Za-z][A-Za-z0-9]{0,63}\.LaunchProfile$") || p.SchemaVersion != 1 || string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 200 || p.Name.Any(char.IsControl) || p.Version == null || !Regex.IsMatch(p.Version, @"\A(?:7\.7|8(?:\.\d+){0,3})?\z")) throw new InvalidDataException("Неподдерживаемый или повреждённый профиль запуска.");
         if (!new[] { "Авто", "x86", "x64" }.Contains(p.Architecture) || !new[] { "Авто", "Обычный режим", "Толстый клиент", "Толстый управляемый", "Тонкий клиент" }.Contains(p.Client) || p.Language == null || !Regex.IsMatch(p.Language, @"^(?:[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,3})?)?$")) throw new InvalidDataException("Недопустимые настройки переносимого профиля.");
     }
     public static void Export(LaunchProfile profile, string path)

@@ -67,9 +67,9 @@ public static class LaunchArguments
             yield return key; if (Values.Contains(key)) i++;
         }
     }
-    public static void Append(System.Diagnostics.ProcessStartInfo info, string text)
+    public static void Append(System.Diagnostics.ProcessStartInfo info, string text) => Append(info, Parse(text));
+    internal static void Append(System.Diagnostics.ProcessStartInfo info, List<LaunchArgument> extras)
     {
-        var extras = Parse(text);
         var occupied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Existing arguments have already been built as distinct key/value pairs.
         for (int i = 1; i < info.ArgumentList.Count; i++)

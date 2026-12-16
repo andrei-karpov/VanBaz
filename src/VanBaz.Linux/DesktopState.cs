@@ -9,6 +9,9 @@ public sealed class DesktopState : IDisposable
     public Catalog Catalog { get; private set; }
     public OfficialListSession? Official { get; private set; }
     public List<PlatformInfo> Platforms { get; private set; } = new();
+    public StarterConfiguration? Starter { get; private set; }
+    private string? CustomList => Program.ListFile ?? Catalog.Settings.SourceSettings.GetValueOrDefault("Linux.UserList");
+    private string[] ExtraConfigs => Catalog.Settings.SourceSettings.GetValueOrDefault("Linux.Configurations", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     public string Notice { get; private set; } = "";
     public string? SessionMode { get; set; } = Program.Startup.Mode;
     public string Mode => SessionMode ?? Catalog.Settings.InterfaceMode;
@@ -34,9 +37,7 @@ public sealed class DesktopState : IDisposable
     {
         try
         {
-            string? customList = Program.ListFile ?? Catalog.Settings.SourceSettings.GetValueOrDefault("Linux.UserList");
-            var configs = Catalog.Settings.SourceSettings.GetValueOrDefault("Linux.Configurations", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var session = OfficialListSession.Load(customList, customList != null ? Array.Empty<string>() : OfficialListSession.ConfigurationPaths.Concat(configs));
+            var session = OfficialListSession.Load(CustomList, CustomList != null ? Array.Empty<string>() : OfficialListSession.ConfigurationPaths.Concat(ExtraConfigs));
             // A Windows catalogue must be imported explicitly before rebinding it to Linux sources.
             if (Catalog.OfficialLists.Source.Length > 0 && !Catalog.OfficialLists.Source.Equals(session.UserList, StringComparison.Ordinal))
                 throw new InvalidOperationException("Каталог связан с другим штатным списком. Перенесите его через «Импорт каталога ВанБаз» в отдельную папку данных Linux.");
@@ -60,7 +61,9 @@ public sealed class DesktopState : IDisposable
     public void Reload() { Catalog = Store.Load(); RefreshOfficial(); }
     public async Task ScanPlatforms()
     {
-        var scan = await PlatformCatalog.ScanAsync(PlatformCatalog.EnabledRoots(Catalog.Settings));
+        var configs = CustomList != null ? Array.Empty<string>() : OfficialListSession.ConfigurationPaths.Reverse().Concat(ExtraConfigs).ToArray();
+        var scan = await PlatformCatalog.ScanAsync(PlatformCatalog.EnabledRoots(Catalog.Settings), default, configs, Catalog.Settings.DisabledPlatformRoots);
+        Starter = scan.Starter;
         Platforms = scan.Platforms;
         Notice = string.Join("\n", scan.Errors);
     }

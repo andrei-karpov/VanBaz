@@ -64,7 +64,10 @@ public sealed class PlatformSettingsWindow : Window
             {
                 ValidateRoots(); search = new(); add.IsEnabled = remove.IsEnabled = browser.IsEnabled = find.IsEnabled = save.IsEnabled = roots.IsEnabled = false; cancel.IsEnabled = true; status.Text = "Поиск платформ…";
                 string signature = Signature();
-                var result = await (scanner ?? PlatformCatalog.ScanAsync)(Roots.Where(r => r.Enabled).Select(r => r.Path).ToArray(), search.Token);
+                var enabled = Roots.Where(r => r.Enabled).Select(r => r.Path).ToArray();
+                var result = await (scanner == null
+                    ? PlatformCatalog.ScanAsync(enabled, search.Token, null, Roots.Where(r => !r.Enabled).Select(r => r.Path))
+                    : scanner(enabled, search.Token));
                 if (closed) return; searchedRoots = signature; Result = result; found.ItemsSource = result.Platforms; status.Text = "Найдено: " + result.Platforms.Count + (result.Errors.Count == 0 ? "" : ". Ошибки: " + string.Join("; ", result.Errors.Take(3)));
             }
             catch (OperationCanceledException) { status.Text = "Поиск отменён, прежний результат сохранён. Незавершённый сетевой вызов Windows завершится в фоне; следующий поиск дождётся его окончания."; }

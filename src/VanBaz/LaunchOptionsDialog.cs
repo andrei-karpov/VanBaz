@@ -11,7 +11,7 @@ public sealed class LaunchOptionsDialog : FormDialog
     private readonly BaseEntry entry;
     private readonly List<PlatformInfo> platforms;
     public bool SaveProfile => Flag("save");
-    public LaunchOptionsDialog(BaseEntry entry, LaunchProfile profile, IEnumerable<PlatformInfo> platforms, bool editing = false, ParameterExamples? examples = null) : base("Профиль запуска · " + entry.Name, 850, 640)
+    public LaunchOptionsDialog(BaseEntry entry, LaunchProfile profile, IEnumerable<PlatformInfo> platforms, bool editing = false, ParameterExamples? examples = null, StarterConfiguration? starter = null) : base("Профиль запуска · " + entry.Name, 850, 640)
     {
         this.entry = entry; original = profile; this.platforms = platforms.ToList();
         Section("Запуск");
@@ -22,7 +22,7 @@ public sealed class LaunchOptionsDialog : FormDialog
         Choice("version", "Версия платформы", profile.Version, this.platforms.Select(p => p.Version).Prepend(profile.Version).Distinct(), true);
         Choice("arch", "Разрядность", profile.Architecture, new[] { "Авто", "x86", "x64" });
         BrowseText("exe", "Закреплённый EXE", profile.Executable, false, "Клиент 1С|1cv8.exe;1cv8c.exe;1cv7*.exe");
-        Note("При изменении версии или разрядности очистите закреплённый EXE либо выберите соответствующий файл. Профиль меняет параметры запуска, но не адрес базы.");
+        if (entry.Version != "7.7") Note(PlatformSelector.Hint + " При смене версии или разрядности очистите поле EXE или укажите другой файл.");
         Check("admin", "Запустить от администратора", profile.RunAsAdmin);
         Section("Вход");
         Check("ask", "Запросить вход средствами 1С", profile.AskLogin); Text("user", "Пользователь 1С", profile.UserName); Password("password", "Пароль", profile.UserSecret, false);
@@ -46,19 +46,21 @@ public sealed class LaunchOptionsDialog : FormDialog
         foreach (var key in new[] { "repo", "repoPath", "repoUser", "repoPassword" }) SetEnabled(key, profile.Designer && entry.Version != "7.7");
         Section("Проверка"); Note("Пароли и код разрешения из полей формы хранятся через защиту текущего пользователя Windows. Секреты скрыты в предпросмотре. Основная запись базы не изменяется.");
         ActionButton("Ограничения режимов и версий…", () => ShowText(this, "Совместимость запуска", LaunchCapabilities.Help));
-        ActionButton("Показать команду запуска…", () => { var p = Read(); ShowText(this, "Команда запуска", LaunchService.Preview(LaunchService.Build(p.Apply(entry), p.Designer, p.Client, this.platforms, requireInstalled: false)) + "\n\nПредварительная команда по выбранным параметрам и последнему поиску платформ. UnresolvedPlatform означает, что подходящий клиент пока не найден. Перед запуском EXE проверяется повторно."); });
+        System.Diagnostics.ProcessStartInfo Preview(LaunchProfile p) => LaunchService.Build(p.Apply(entry), p.Designer, p.Client, this.platforms, requireInstalled: false, starter: starter);
+        ActionButton("Показать команду запуска…", () => ShowText(this, "Команда запуска", LaunchService.Preview(Preview(Read())) + "\n\nПредварительная команда по выбранным параметрам и последнему поиску платформ. UnresolvedPlatform означает, что подходящий клиент пока не найден. Перед запуском EXE проверяется повторно."));
         Validate = () =>
         {
             var p = Read(); if (SaveProfile && p.Name.Length == 0) return SetError("Введите имя сохраняемого профиля.");
             if (SaveProfile && LaunchArguments.Parse(p.ExtraArguments).Any(t => t.Secret)) return SetError("Не сохраняйте пароль или код в строке ключей. Используйте защищённые поля формы.");
-            if (p.Version.Length == 0) return SetError("Укажите версию платформы.");
+            if (p.Version != "7.7" && !PlatformSelector.Valid(p.Version)) return SetError("Укажите версию 8.x или оставьте поле пустым.");
             if (p.Executable == original.Executable && p.Executable.Length > 0 && (p.Version != original.Version || p.Architecture != original.Architecture)) return SetError("Версия или разрядность изменена. Очистите закреплённый EXE для автоматического выбора.");
-            LaunchService.Build(p.Apply(entry), p.Designer, p.Client, this.platforms, requireInstalled: false); return true;
+            Preview(p); return true;
         };
         SetAcceptText(editing ? "Сохранить" : "Запустить");
         void UpdateAvailability(string? selectedVersion = null)
         {
-            bool modern = Version.TryParse((selectedVersion ?? Value("version")).TrimEnd('*', '.'), out var version) && version >= new Version(8, 3);
+            string requested = PlatformSelector.Normalize(selectedVersion ?? Value("version"));
+            bool modern = requested is "" or "8" || Version.TryParse(requested, out var version) && version >= new Version(8, 3);
             void Toggle(string key, bool enabled) { SetEnabled(key, enabled); if (!enabled) ((CheckBox)Field(key)).IsChecked = false; }
             Toggle("jobs", modern && !profile.Designer && entry.Kind == "File");
             Toggle("taxi", modern && !profile.Designer && Value("client") != "Обычный режим");
@@ -76,7 +78,7 @@ public sealed class LaunchOptionsDialog : FormDialog
     public LaunchProfile Read() => new()
     {
         Id = original.Id, Name = Value("name"), BaseId = Flag("bound") ? entry.Id : "", Designer = original.Designer,
-        Version = Value("version"), Executable = Value("exe"), Architecture = Value("arch"), Client = original.Designer || entry.Version == "7.7" || entry.Kind == "Web" ? original.Client : Value("client"),
+        Version = PlatformSelector.Normalize(Value("version")), Executable = Value("exe"), Architecture = Value("arch"), Client = original.Designer || entry.Version == "7.7" || entry.Kind == "Web" ? original.Client : Value("client"),
         AskLogin = Flag("ask"), UserName = Value("user"), UserSecret = Secret("password", original.UserSecret), WindowsAuthentication = Value("wa"), RunAsAdmin = Flag("admin"),
         ExtraArguments = Value("args"), ExternalProcessor = Value("epf"), UseRepository = Flag("repo"), Repository = Value("repoPath"), RepositoryUser = Value("repoUser"), RepositorySecret = Secret("repoPassword", original.RepositorySecret),
         Advanced = new() { Language = Value("lang"), StartupParameter = Value("parameter"), DataArea = Value("area"), PermissionSecret = Secret("permission", original.Advanced.PermissionSecret), ClearCache = Flag("clear"), DisableScheduledJobs = Flag("jobs"), Taxi = Flag("taxi") }

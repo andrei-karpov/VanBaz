@@ -252,7 +252,9 @@ public partial class MainWindow : Window
                 var session = await Task.Run(() => OfficialListSession.Load()).WaitAsync(TimeSpan.FromSeconds(15)); session.ValidateLaunchName(launch);
             }
             if (!ChooseConnectionSpeed(launch)) return;
-            var plan = await Task.Run(() => LaunchService.Build(launch, designer, client, available, connectionMode: catalog.Settings.ConnectionMode));
+            var starter = platformInventory.Starter;
+            string mode = catalog.Settings.ConnectionMode;
+            var plan = await Task.Run(() => LaunchService.Build(launch, designer, client, available, connectionMode: mode, starter: starter));
             if (launch.Kind == "Server" && launch.CheckServerAgent)
             {
                 AgentVersionResult check;

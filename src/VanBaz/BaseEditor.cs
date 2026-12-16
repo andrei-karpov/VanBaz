@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.RegularExpressions;
 
 namespace VanBaz;
 
@@ -51,7 +50,7 @@ public class BaseEditor : FormDialog
         Choice("client", "Режим", entry.Client, new[] { "Авто", "Обычный режим", "Толстый клиент", "Толстый управляемый", "Тонкий клиент" });
         Choice("arch", "Разрядность", entry.Architecture, new[] { "Авто", "x64", "x86" });
         BrowseText("exe", "Исполняемый файл", entry.Executable, false, enableLegacy77 ? "Клиент 1С|1cv8.exe;1cv8c.exe;1cv7*.exe" : "Клиент 1С|1cv8.exe;1cv8c.exe");
-        Note("Пустой путь — подбор установленной платформы по версии и разрядности.");
+        Note("Закреплённый файл имеет приоритет. " + PlatformSelector.Hint);
         Heading("Параметры запуска");
         var arguments = Text("args", "Доп. параметры", entry.ExtraArguments);
         (examples ?? ParameterExamples.Empty).Attach(this, arguments);
@@ -144,7 +143,7 @@ public class BaseEditor : FormDialog
     }
     private bool Save()
     {
-        string name = Value("name"), location = Value("location"), version = Value("version").TrimEnd('*', '.'), exe = Value("exe").Trim('"');
+        string name = Value("name"), location = Value("location"), version = PlatformSelector.Normalize(Value("version")), exe = Value("exe").Trim('"');
         if (name.Length == 0 || name.IndexOfAny(new[] { '\r', '\n', ']' }) >= 0) return SetError("Укажите корректное наименование.");
         string kind = Value("kind") switch { "На сервере 1С" => "Server", "Веб-публикация" => "Web", _ => "File" };
         if (kind == "Server") location = Value("server") + "/" + Value("reference");
@@ -155,7 +154,7 @@ public class BaseEditor : FormDialog
         if (kind == "File" && !Path.IsPathFullyQualified(location)) return SetError("Нужен полный путь к каталогу базы.");
         if (kind == "Server") { location = location.Replace('\\', '/'); if (location.IndexOf('/') <= 0 || location.EndsWith('/')) return SetError("Формат подключения: сервер/имя_базы."); }
         if (kind == "Web" && (!Uri.TryCreate(location, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))) return SetError("Укажите адрес http:// или https://.");
-        if (version.Length > 0 && version != "7.7" && !Regex.IsMatch(version, @"^8\.\d+(?:\.\d+){0,2}$")) return SetError("Укажите версию платформы, например 8.3 или 8.3.27.1719.");
+        if (version != "7.7" && !PlatformSelector.Valid(version)) return SetError("Укажите версию платформы, например 8.3 или 8.3.27.1719.");
         if (exe.Length > 0 && (!Path.IsPathFullyQualified(exe) || !(new[] { "1cv8.exe", "1cv8c.exe" }.Contains(Path.GetFileName(exe), StringComparer.OrdinalIgnoreCase) || version == "7.7" && Path.GetFileName(exe).StartsWith("1cv7", StringComparison.OrdinalIgnoreCase) && Path.GetExtension(exe).Equals(".exe", StringComparison.OrdinalIgnoreCase)))) return SetError("Исполняемый файл: 1cv8.exe / 1cv8c.exe либо 1cv7*.exe для 7.7.");
         var args = LaunchService.SplitArguments(Value("args"));
         if (version != "7.7")

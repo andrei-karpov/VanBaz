@@ -8,7 +8,7 @@ public static class LaunchService
 {
     public static List<PlatformInfo> Discover() => PlatformCatalog.Scan().Platforms;
 
-    public static ProcessStartInfo Build(BaseEntry entry, bool designer, string client, IEnumerable<PlatformInfo> platforms, bool includeExtras = true, bool requireInstalled = true, string connectionMode = "Авто")
+    public static ProcessStartInfo Build(BaseEntry entry, bool designer, string client, IEnumerable<PlatformInfo> platforms, bool includeExtras = true, bool requireInstalled = true, string connectionMode = "Авто", StarterConfiguration? starter = null, bool allowNewerFamily = true)
     {
         if (string.IsNullOrWhiteSpace(entry.Location)) throw new InvalidOperationException("Укажите подключение в свойствах базы.");
         if (entry.Version == "7.7") return Legacy77Service.Build(entry, designer, includeExtras, requireInstalled);
@@ -16,14 +16,27 @@ public static class LaunchService
         if (client == "Авто" && entry.Client != "Авто") client = entry.Client;
         if (!designer && entry.Kind == "Web") client = "Тонкий клиент";
         string executable = entry.Executable.Trim();
+        string requested = PlatformSelector.Normalize(entry.Version);
+        bool fixedPath = executable.Length > 0;
+        bool fixedBranch = Version.TryParse(requested, out var selected) && selected.Build >= 0;
+        var extras = includeExtras ? LaunchArguments.Parse(entry.ExtraArguments) : new List<LaunchArgument>();
+        string? appArch = extras.FirstOrDefault(a => a.Key == "/AppArch")?.Value;
+        if (entry.Architecture != "Авто" && appArch != null) throw new ArgumentException("Разрядность уже задана в свойствах. Уберите /AppArch из дополнительных ключей.");
+        string resolvedVersion = requested;
         string thick = RuntimePlatform.ClientName(false), thin = RuntimePlatform.ClientName(true);
         string fileName = !designer && (client == "Тонкий клиент" || entry.Kind == "Web") ? thin : thick;
-        if (executable.Length == 0)
+        if (!fixedPath)
         {
-            string requested = entry.Version.Trim().TrimEnd('.', '*');
-            var platform = platforms.FirstOrDefault(p => (entry.Architecture == "Авто" || p.Architecture == entry.Architecture) && (requested.Length == 0 || p.Version == requested || p.Version.StartsWith(requested + ".", StringComparison.Ordinal)) &&
-                (requireInstalled ? File.Exists(Path.Combine(p.Directory, fileName)) : fileName == thin ? p.ThinClient : p.ThickClient));
-            if (platform == null && requireInstalled) throw new InvalidOperationException("Не найдена платформа " + (requested.Length == 0 ? "1С" : requested) + " с " + fileName + ". Выберите установленную версию или исполняемый файл в свойствах базы.");
+            bool autoClient = !designer && client == "Авто";
+            var platform = PlatformSelector.Select(entry, platforms, fileName == thin, requireInstalled, allowNewerFamily, starter, appArch, autoClient);
+            if (platform == null && requireInstalled)
+            {
+                string target = selected is { Revision: >= 0 } ? "закреплённая платформа " + requested : "подходящая платформа " + (requested.Length == 0 ? "8.x" : requested);
+                string clients = autoClient ? thick + " или " + thin : fileName;
+                throw new InvalidOperationException("Не найдена " + target + " с " + clients + ". Проверьте разрядность и каталоги платформ или выберите другую версию в параметрах запуска.");
+            }
+            if (autoClient && platform != null && !PlatformSelector.HasClient(platform, false, requireInstalled)) fileName = thin;
+            resolvedVersion = platform?.Version ?? requested;
             executable = platform == null ? Path.Combine(Path.GetTempPath(), "VanBaz-UnresolvedPlatform", fileName) : Path.Combine(platform.Directory, fileName);
         }
         else
@@ -81,29 +94,37 @@ public static class LaunchService
             if (!designer && a.ClearCache) info.ArgumentList.Add("/ClearCache");
             if (!designer && a.DisableScheduledJobs) { info.ArgumentList.Add("/AllowExecuteScheduledJobs"); info.ArgumentList.Add("-Off"); }
             if (!designer && a.Taxi) info.ArgumentList.Add("/iTaxi");
-            if (entry.Architecture != "Авто" && LaunchArguments.Parse(entry.ExtraArguments).Any(a => a.Key == "/AppArch")) throw new ArgumentException("Разрядность уже задана в свойствах. Уберите /AppArch из дополнительных ключей.");
-            LaunchArguments.Append(info, entry.ExtraArguments);
-            LaunchCapabilities.Validate(entry, designer, client, executable, info.ArgumentList, verifyExecutable: requireInstalled);
+            LaunchArguments.Append(info, extras);
         }
+        var actual = LaunchCapabilities.ClientVersion(executable, resolvedVersion, requireInstalled);
+        if (requireInstalled && !fixedPath && fixedBranch && actual != null && !PlatformSelector.Matches(actual.ToString(), requested))
+            throw new InvalidOperationException($"Версия клиента {actual} не соответствует выбранной {requested}. Обновите список платформ и проверьте версию базы.");
+        if ((fixedPath || fixedBranch || !allowNewerFamily) && actual >= new Version(8, 3, 8))
+        {
+            if (extras.Any(a => a.Key == "/AppAutoCheckVersion+"))
+                throw new ArgumentException("Ключ /AppAutoCheckVersion+ разрешает смену релиза. Уберите ключ или включите автоподбор без привязки к EXE.");
+            if (!extras.Any(a => a.Key == "/AppAutoCheckVersion-")) info.ArgumentList.Add("/AppAutoCheckVersion-");
+        }
+        if (includeExtras) LaunchCapabilities.ValidateKnown(entry.Kind, designer, client, actual, LaunchArguments.Keys(info.ArgumentList.Skip(1)));
         return info;
     }
 
     public static Process Start(ProcessStartInfo info) => Process.Start(info) ?? throw new InvalidOperationException("Не удалось создать процесс 1С.");
-    public static ProcessStartInfo BuildCheck(BaseEntry entry, bool repair, bool references, string log, IEnumerable<PlatformInfo> platforms)
+    public static ProcessStartInfo BuildCheck(BaseEntry entry, bool repair, bool references, string log, IEnumerable<PlatformInfo> platforms, StarterConfiguration? starter = null)
     {
         if (entry.Version == "7.7") throw new InvalidOperationException("Проверка 7.7 выполняется в её Конфигураторе.");
-        var info = Build(entry, true, "Толстый клиент", platforms, false);
+        var info = Build(entry, true, "Толстый клиент", platforms, false, starter: starter, allowNewerFamily: false);
         info.ArgumentList.Add("/IBCheckAndRepair");
         info.ArgumentList.Add(references ? "-LogAndRefsIntegrity" : "-LogIntegrity");
         info.ArgumentList.Add(repair ? "-BadRefNone" : "-TestOnly");
         info.ArgumentList.Add("/Out"); info.ArgumentList.Add(log); return info;
     }
-    public static ProcessStartInfo BuildUpdate(BaseEntry entry, string file, string mergeSettings, bool updateDatabase, string log, IEnumerable<PlatformInfo> platforms)
+    public static ProcessStartInfo BuildUpdate(BaseEntry entry, string file, string mergeSettings, bool updateDatabase, string log, IEnumerable<PlatformInfo> platforms, StarterConfiguration? starter = null)
     {
         if (entry.Version == "7.7") throw new InvalidOperationException("CFU/CF применяются только к платформе 8.x.");
         if (!File.Exists(file) || Path.GetExtension(file).ToLowerInvariant() is not (".cfu" or ".cf"))
             throw new ArgumentException("Выберите существующий файл обновления CFU или конфигурации CF.");
-        var info = Build(entry, true, "Толстый клиент", platforms, false);
+        var info = Build(entry, true, "Толстый клиент", platforms, false, starter: starter, allowNewerFamily: false);
         info.ArgumentList.Add("/UpdateCfg"); info.ArgumentList.Add(file);
         if (mergeSettings.Length > 0)
         {

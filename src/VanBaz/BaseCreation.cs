@@ -35,7 +35,7 @@ public static class BaseCreation
         if (fields.Keys.Any(k => !allowed.Contains(k, StringComparer.OrdinalIgnoreCase))) throw new ArgumentException("Строка создания содержит неподдерживаемые параметры.");
         return InfobaseConnection.Format(InfobaseConnection.Parse(InfobaseConnection.Format(fields)));
     }
-    public static ProcessStartInfo Build(BaseEntry entry, string template, string locale, string log, string result, IEnumerable<PlatformInfo> platforms, ServerCreationOptions? server = null)
+    public static ProcessStartInfo Build(BaseEntry entry, string template, string locale, string log, string result, IEnumerable<PlatformInfo> platforms, ServerCreationOptions? server = null, StarterConfiguration? starter = null)
     {
         if (entry.Kind is not ("File" or "Server") || entry.Version == "7.7") throw new ArgumentException("Создание доступно для файловых и серверных баз 8.x.");
         if (entry.Kind == "File" && !Path.IsPathFullyQualified(entry.Location)) throw new ArgumentException("Укажите полный путь новой базы.");
@@ -44,7 +44,7 @@ public static class BaseCreation
         if (template.Length > 0 && (!File.Exists(template) || !Path.GetExtension(template).Equals(".cf", StringComparison.OrdinalIgnoreCase))) throw new IOException("Выберите существующий шаблон конфигурации .cf.");
         if (locale.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(locale, @"^[A-Za-z]{2,3}(?:[_-][A-Za-z]{2})?$")) throw new ArgumentException("Код локализации: например ru_RU.");
         var copy = entry.Copy(); copy.ExtraArguments = ""; copy.ExternalProcessor = ""; copy.UseRepository = false; copy.DesignerLogin = false; copy.Advanced = new();
-        var probe = LaunchService.Build(copy, true, "Толстый клиент", platforms);
+        var probe = LaunchService.Build(copy, true, "Толстый клиент", platforms, starter: starter);
         var info = new ProcessStartInfo(probe.FileName) { UseShellExecute = entry.RunAsAdmin }; if (entry.RunAsAdmin) info.Verb = "runas";
         info.ArgumentList.Add("CREATEINFOBASE"); info.ArgumentList.Add(Connection(entry, server));
         if (template.Length > 0) { info.ArgumentList.Add("/UseTemplate"); info.ArgumentList.Add(Path.GetFullPath(template)); }

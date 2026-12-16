@@ -35,14 +35,13 @@ public sealed class NewBaseSelectionWindow : Window
         var versions = new WrapPanel(); root.Children.Add(versions);
         var status = new TextBlock { Name = "NewBaseSelectionStatus", TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) };
         status.SetResourceReference(TextBlock.ForegroundProperty, "ThemeError");
-        VersionBox = new TextBox { Name = "NewBaseVersion", Text = version, MinWidth = 150, ToolTip = "Семейство платформы (8.3) или точная версия (8.3.27.1606)" };
+        VersionBox = new TextBox { Name = "NewBaseVersion", Text = version, MinWidth = 150, ToolTip = PlatformSelector.Hint };
         void Accept(string selected)
         {
-            selected = selected.Trim();
-            string parsedText = selected.TrimEnd('*', '.');
-            if (!Version.TryParse(parsedText, out var parsed) || parsed.Major is not (7 or 8) || parsed.Major == 7 && parsed.Minor != 7)
-            { status.Text = "Укажите семейство 8.x, точную версию 8.x.x.x или 7.7."; VersionBox.Focus(); return; }
-            if (parsed.Major == 7 && (creating || !legacyEnabled || SelectedKind != "File"))
+            selected = PlatformSelector.Normalize(selected);
+            if (selected != "7.7" && !PlatformSelector.Valid(selected))
+            { status.Text = "Укажите версию 8.x или оставьте поле пустым для автоподбора."; VersionBox.Focus(); return; }
+            if (selected == "7.7" && (creating || !legacyEnabled || SelectedKind != "File"))
             { status.Text = creating ? "Создание базы поддерживается для платформы 8.x." : "Платформа 7.7 доступна только для файловой базы при включённой поддержке 7.7."; return; }
             SelectedVersion = selected; DialogResult = true;
         }
@@ -53,7 +52,7 @@ public sealed class NewBaseSelectionWindow : Window
             button.Click += (_, _) => Accept(family); versions.Children.Add(button); platformButtons.Add(button);
         }
         UpdateLegacy();
-        root.Children.Add(new TextBlock { Text = "Другая версия", Margin = new(0, 14, 0, 5) });
+        root.Children.Add(new TextBlock { Text = "Другая версия (пустое поле — автоподбор)", Margin = new(0, 14, 0, 5) });
         root.Children.Add(VersionBox);
         root.Children.Add(new TextBlock { Text = creating ? "Далее можно выбрать параметры пустой базы или установленный шаблон." : "Далее укажите подключение к существующей базе. Её файлы не создаются.", TextWrapping = TextWrapping.Wrap, Margin = new(0, 14, 0, 0) });
         root.Children.Add(status);

@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         f.Section("Серверная база"); f.Choice("dbms", "СУБД", "PostgreSQL", new[] { "PostgreSQL", "MSSQLServer", "IBMDB2", "OracleDatabase" }); f.Text("dbserver", "Сервер СУБД"); f.Text("db", "Имя базы СУБД"); f.Text("dbuser", "Пользователь СУБД"); f.Password("dbpass", "Пароль СУБД на операцию"); f.Text("clusteruser", "Администратор кластера"); f.Password("clusterpass", "Пароль кластера на операцию"); f.Check("createdb", "Создать базу СУБД", true); f.Check("jobs", "Запретить регламентные задания", true);
         f.Note("Файловой базе нужен пустой каталог. После успешного создания регистрация будет добавлена в список. Если запись списка не удастся, созданная база останется на месте."); if (!await f.ShowDialog<bool>(this)) return;
         var server = b.Kind == "Server" ? new ServerCreationOptions(f.Value("dbms"), f.Value("dbserver"), f.Value("db"), f.Value("dbuser"), f.Value("dbpass"), f.Value("clusteruser"), f.Value("clusterpass"), f.Flag("createdb"), f.Flag("jobs")) : null;
-        string log = NewLog("create"), result = log + ".result"; var plan = BaseCreation.Build(b, f.Value("cf"), f.Value("locale"), log, result, State.Platforms, server);
+        string log = NewLog("create"), result = log + ".result"; var plan = BaseCreation.Build(b, f.Value("cf"), f.Value("locale"), log, result, State.Platforms, server, State.Starter);
         if (!await Dialog.Confirm(this, "План создания", LaunchService.Preview(plan))) return;
         using var process = LaunchService.Start(plan); await process.WaitForExitAsync(); BaseCreation.RedactLog(log, BaseCreation.Connection(b, server));
         if (!BaseCreation.Succeeded(b, process.ExitCode, result)) throw new IOException("Создание не подтверждено платформой. Код: " + process.ExitCode + "\n" + LogText(log));
@@ -28,7 +28,7 @@ public sealed partial class MainWindow
     private async Task CheckBase()
     {
         RequireEdit(); var b = RequireBase(); var f = new Dialog("Тестирование · " + b.Name, 700, 410, "Начать"); f.Check("repair", "Исправлять ошибки (изменяет базу)", false); f.Check("refs", "Проверять ссылочную целостность", true); f.Check("backup", "Резервная копия создана отдельно", false); f.Note("Завершите сеансы базы. Снимки ВанБаз не содержат данные информационной базы. Автоматического отката исправлений нет."); f.Validate = () => Need(!f.Flag("repair") || f.Flag("backup"), "Подтвердите резервную копию перед исправлением.");
-        if (!await f.ShowDialog<bool>(this)) return; string log = NewLog("check"); var plan = LaunchService.BuildCheck(b, f.Flag("repair"), f.Flag("refs"), log, State.Platforms); if (!await Dialog.Confirm(this, "План проверки", LaunchService.Preview(plan))) return;
+        if (!await f.ShowDialog<bool>(this)) return; string log = NewLog("check"); var plan = LaunchService.BuildCheck(b, f.Flag("repair"), f.Flag("refs"), log, State.Platforms, State.Starter); if (!await Dialog.Confirm(this, "План проверки", LaunchService.Preview(plan))) return;
         using var process = LaunchService.Start(plan); await process.WaitForExitAsync(); await Dialog.Info(this, "Результат проверки", "Код платформы: " + process.ExitCode + "\nЖурнал: " + log + "\n\n" + LogText(log));
     }
     private async Task CheckFile()
@@ -41,7 +41,7 @@ public sealed partial class MainWindow
     private async Task InstallConfiguration()
     {
         RequireEdit(); var b = RequireBase(); var f = new Dialog("Установить CFU / CF · " + b.Name, 760, 450, "Обновить"); f.PathField("file", "Распакованный CFU / CF"); f.PathField("merge", "XML-настройки объединения"); f.Check("database", "После объединения обновить конфигурацию БД", false); f.Check("backup", "Резервная копия базы создана отдельно", false); f.Note("Завершите сеансы и проверьте допустимый исходный релиз. Обновление конфигурации БД меняет структуру и данные. Автоматического отката нет."); f.Validate = () => Need(f.Flag("backup"), "Подтвердите резервную копию.");
-        if (!await f.ShowDialog<bool>(this)) return; string log = NewLog("update"); var plan = LaunchService.BuildUpdate(b, f.Value("file"), f.Value("merge"), f.Flag("database"), log, State.Platforms); if (!await Dialog.Confirm(this, "План обновления", LaunchService.Preview(plan))) return;
+        if (!await f.ShowDialog<bool>(this)) return; string log = NewLog("update"); var plan = LaunchService.BuildUpdate(b, f.Value("file"), f.Value("merge"), f.Flag("database"), log, State.Platforms, State.Starter); if (!await Dialog.Confirm(this, "План обновления", LaunchService.Preview(plan))) return;
         using var process = LaunchService.Start(plan); await process.WaitForExitAsync(); await Dialog.Info(this, "Результат обновления", "Код платформы: " + process.ExitCode + "\nАвтоматический откат не выполнялся.\nЖурнал: " + log + "\n\n" + LogText(log));
     }
     private async Task CheckRelease()

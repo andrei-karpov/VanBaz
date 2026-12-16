@@ -4,12 +4,24 @@ using System.Threading;
 
 namespace VanBaz;
 
-public sealed record PlatformScan(List<PlatformInfo> Platforms, List<string> Errors);
+public sealed record PlatformScan(List<PlatformInfo> Platforms, List<string> Errors)
+{
+    public StarterConfiguration? Starter { get; init; }
+}
 public static class PlatformCatalog
 {
     private static readonly SemaphoreSlim ScanGate = new(1, 1);
-    public static IEnumerable<string> StandardRoots() => !OperatingSystem.IsWindows() ? new[] { "/opt/1cv8", "/opt/1cv8t", "/opt/1C", "/usr/lib/1cv8" } : new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }
-        .Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(p => new[] { Path.Combine(p, "1cv8"), Path.Combine(p, "1cv8t") });
+    public static IEnumerable<string> StandardRoots()
+    {
+        if (!OperatingSystem.IsWindows()) return new[] { "/opt/1cv8", "/opt/1cv8t", "/opt/1C", "/usr/lib/1cv8" };
+        var machine = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
+            .Select(Environment.GetFolderPath).Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
+            .SelectMany(p => new[] { Path.Combine(p, "1cv8"), Path.Combine(p, "1cv8t") });
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (local.Length == 0) return machine;
+        var user = new[] { "1cv8", "1cv8_x86", "1cv8_x64", "1cv8t", "1cv8t_x86", "1cv8t_x64" };
+        return machine.Concat(user.Select(name => Path.Combine(local, "Programs", name)));
+    }
     public static List<PlatformInfo> WithinRoots(IEnumerable<PlatformInfo> platforms, IEnumerable<string> custom)
     {
         var roots = StandardRoots().Concat(custom).Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p))).ToArray();
@@ -20,10 +32,21 @@ public static class PlatformCatalog
         })).ToList();
     }
     public static IEnumerable<string> EnabledRoots(Preferences settings) => settings.PlatformRoots.Where(p => !settings.DisabledPlatformRoots.Contains(p, StringComparer.OrdinalIgnoreCase));
-    public static async Task<PlatformScan> ScanAsync(IEnumerable<string> custom, CancellationToken token = default)
+    public static Task<PlatformScan> ScanAsync(IEnumerable<string> custom, CancellationToken token = default)
+        => ScanAsync(custom, token, null);
+    public static async Task<PlatformScan> ScanAsync(IEnumerable<string> custom, CancellationToken token,
+        IEnumerable<string>? configurationPaths, IEnumerable<string>? disabled = null)
     {
-        var roots = custom.ToArray(); await ScanGate.WaitAsync(token);
-        var worker = Task.Run(() => Scan(roots, true, token));
+        var roots = custom.ToArray();
+        var excluded = (disabled ?? Array.Empty<string>()).Select(Path.TrimEndingDirectorySeparator).ToHashSet(RuntimePlatform.PathComparer);
+        await ScanGate.WaitAsync(token);
+        var worker = Task.Run(() =>
+        {
+            var starter = StarterConfiguration.Read(configurationPaths);
+            token.ThrowIfCancellationRequested();
+            var locations = starter.InstalledLocations.Where(p => !excluded.Contains(p) && Directory.Exists(p));
+            return Scan(roots.Concat(locations), true, token) with { Starter = starter };
+        });
         try { return await worker.WaitAsync(token); }
         finally
         {

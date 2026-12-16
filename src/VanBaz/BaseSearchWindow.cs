@@ -81,7 +81,7 @@ public sealed class BaseSearchWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner; UseLayoutRounding = true;
         existing = catalog.Bases.Where(b => b.Kind == "File").Select(b => b.Location).ToList();
         roots.Text = catalog.Settings.DefaultFolder; dateName.IsChecked = catalog.Settings.NewBaseNameWithDate;
-        version.ItemsSource = new[] { "8.1", "8.2", "8.3", "8.4", "8.5" }; version.Text = catalog.Settings.DefaultVersion;
+        version.ItemsSource = new[] { "8.1", "8.2", "8.3", "8.4", "8.5" }; version.Text = catalog.Settings.DefaultVersion; version.ToolTip = PlatformSelector.Hint;
         group.ItemsSource = new[] { "" }.Concat(catalog.Groups.Select(g => g.Path)).Concat(catalog.Bases.Select(b => b.Group)).Distinct().Order().ToList(); group.Text = groupPath;
         var root = new DockPanel { Margin = new(10) }; Content = root;
         var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top); root.Children.Add(top);
@@ -135,10 +135,10 @@ public sealed class BaseSearchWindow : Window
     private void AddSelected()
     {
         grid.CommitEdit(DataGridEditingUnit.Cell, true); grid.CommitEdit(DataGridEditingUnit.Row, true);
-        if (!System.Text.RegularExpressions.Regex.IsMatch(version.Text.Trim(), @"^8\.\d+(?:\.\d+){0,2}$")) { status.Text = "Укажите версию платформы 8.x."; return; }
+        if (!PlatformSelector.Valid(version.Text)) { status.Text = "Укажите версию 8.x или оставьте поле пустым для автоподбора."; return; }
         var selected = Results.Where(r => r.Selected && !r.Registered).ToList();
         if (selected.Count == 0) { status.Text = "Отметьте новые базы."; return; }
-        Entries = selected.Select(r => new BaseEntry { Name = prefix.Text + r.Name + (dateName.IsChecked == true ? " " + r.Modified.ToString("dd.MM.yyyy") : ""), Location = r.Folder, Group = group.Text.Trim().Replace('\\', '/').Trim('/'), Version = version.Text.Trim() }).ToList();
+        Entries = selected.Select(r => new BaseEntry { Name = prefix.Text + r.Name + (dateName.IsChecked == true ? " " + r.Modified.ToString("dd.MM.yyyy") : ""), Location = r.Folder, Group = group.Text.Trim().Replace('\\', '/').Trim('/'), Version = PlatformSelector.Normalize(version.Text) }).ToList();
         if (Entries.Any(b => string.IsNullOrWhiteSpace(b.Name) || b.Name.IndexOfAny(new[] { '\r', '\n', ']' }) >= 0 || b.Group.IndexOfAny(new[] { '\r', '\n', ']' }) >= 0)) { status.Text = "Проверьте наименования и группу."; return; }
         DialogResult = true;
     }

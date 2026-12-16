@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         if (State.Catalog.Settings.ConnectionMode == "/IBName") (State.Official ?? throw new IOException("Штатный список не подключён.")).ValidateLaunchName(entry);
         string mode = designer ? "Конфигуратор" : "Предприятие";
         if (State.Catalog.Settings.MonitorRepeatedLaunch && LaunchBehavior.Running(State.Catalog.History, entry.Id, mode) != null && !await Dialog.Confirm(owner ?? this, "Повторный запуск", "Через ВанБаз уже открыт процесс этой базы в режиме «" + mode + "». Открыть ещё один?")) return;
-        var plan = LaunchService.Build(entry, designer, client, State.Platforms, connectionMode: State.Catalog.Settings.ConnectionMode);
+        var plan = LaunchService.Build(entry, designer, client, State.Platforms, connectionMode: State.Catalog.Settings.ConnectionMode, starter: State.Starter);
         using var process = LaunchService.Start(plan); DateTime? started = null; try { started = process.StartTime; } catch (InvalidOperationException) { }
         State.Change(c => { var b = c.Bases.FirstOrDefault(b => b.Id == entry.Id); if (b != null) b.LastLaunch = DateTime.Now; c.History.Insert(0, new() { BaseId = entry.Id, Name = entry.Name, Mode = mode, Time = DateTime.Now, ProcessId = process.Id, ProcessStarted = started }); c.History = c.History.Take(200).ToList(); });
         Refresh(entry.Id); status.Text = "Запущено: " + entry.Name + " · " + mode;
@@ -36,8 +36,20 @@ public sealed partial class MainWindow
     }
     private async Task AssignVersion()
     {
-        RequireEdit(); var b = RequireBase(); var f = new Dialog("Назначить версию", 620, 340); f.Choice("version", "Платформа", b.Version, State.Platforms.Select(p => p.Version).Prepend("8.3")); f.Choice("arch", "Разрядность", b.Architecture, new[] { "Авто", "x64", "x86" }); f.Note("Закрепление прежнего исполняемого файла будет снято.");
-        if (await f.ShowDialog<bool>(this)) { State.Change(c => { var entry = c.Bases.Single(x => x.Id == b.Id); entry.Version = f.Value("version"); entry.Architecture = f.Value("arch"); entry.Executable = ""; }); Refresh(b.Id); }
+        RequireEdit(); var b = RequireBase();
+        if (b.Version == "7.7" || State.IsCommon(b)) throw new InvalidOperationException("Назначить версию можно только для личной регистрации 8.x.");
+        var f = new Dialog("Назначить версию", 620, 360);
+        f.Choice("version", "Платформа", b.Version.Length == 0 ? "Авто" : b.Version, State.Platforms.Select(p => p.Version).Prepend("8.3").Prepend("Авто"));
+        f.Choice("arch", "Разрядность", b.Architecture, new[] { "Авто", "x64", "x86" });
+        f.Note("«Авто» включает подбор версии. Полный номер закрепляет релиз. Привязка к прежнему исполняемому файлу будет снята.");
+        if (!await f.ShowDialog<bool>(this)) return;
+        State.Change(c =>
+        {
+            var entry = c.Bases.Single(x => x.Id == b.Id);
+            entry.Version = f.Value("version") == "Авто" ? "" : f.Value("version");
+            entry.Architecture = f.Value("arch"); entry.Executable = "";
+        });
+        Refresh(b.Id);
     }
     private async Task Platforms()
     {

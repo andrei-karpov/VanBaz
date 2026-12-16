@@ -13,7 +13,7 @@ public class ListRow
     public bool MissingItalic { get; set; }
     public bool MissingStrike { get; set; }
     public string FavoriteGlyph => Entry?.Favorite == true ? "★" : "☆";
-    public string Version => Entry?.Version ?? "";
+    public string Version => Entry == null ? "" : Entry.Version.Length == 0 ? "Авто" : Entry.Version;
     public string Date { get; set; } = "";
     public string Size { get; set; } = "";
     public string Hint { get; set; } = "";

@@ -204,7 +204,7 @@ public sealed partial class MainWindow : Window
             foreach (var entry in ordered)
             {
                 var meta = Metadata(entry);
-                rows.Add(new(entry, group, new string(' ', level * 3) + (entry.Kind == "Server" ? "▤  " : entry.Kind == "Web" ? "↗  " : "▣  ") + entry.Name, entry.Version, meta.Date?.ToString("dd.MM.yy") ?? "", meta.Size is long bytes ? (bytes / 1048576d).ToString("N1") + " МБ" : "") { Foreground = RowBrush(entry, group) });
+                rows.Add(new(entry, group, new string(' ', level * 3) + (entry.Kind == "Server" ? "▤  " : entry.Kind == "Web" ? "↗  " : "▣  ") + entry.Name, entry.Version.Length == 0 ? "Авто" : entry.Version, meta.Date?.ToString("dd.MM.yy") ?? "", meta.Size is long bytes ? (bytes / 1048576d).ToString("N1") + " МБ" : "") { Foreground = RowBrush(entry, group) });
             }
         }
         Add("", 0); Bases.SelectedItem = rows.FirstOrDefault(r => r.Entry?.Id == selected); refreshingRows = false;

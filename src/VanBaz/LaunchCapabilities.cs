@@ -1,16 +1,17 @@
 using System.Diagnostics;
-using System.IO;
 
 namespace VanBaz;
 
 public static class LaunchCapabilities
 {
     public const string Help = "Проверяются: тонкий/управляемый клиент — семейство 8.2 и новее; Такси — 8.3 и новее и управляемый режим; запрет регламентных заданий — только файловое Предприятие 8.3 и новее. Конфигуратор не получает интерфейс, /Z, /Execute и /ClearCache. Точный минимальный релиз каждого дополнительного ключа не предполагается: для остальных сочетаний нужна проверка выбранной сборки.";
-    public static void Validate(BaseEntry entry, bool designer, string client, string executable, IEnumerable<string> arguments, bool verifyExecutable = true)
+    internal static Version? ClientVersion(string executable, string resolvedVersion, bool verifyExecutable)
     {
-        string actual = verifyExecutable && File.Exists(executable) ? FileVersionInfo.GetVersionInfo(executable).FileVersion ?? "" : "";
-        Version? version = Version.TryParse(actual, out var detected) && detected.Major == 8 ? detected : Version.TryParse(entry.Version.TrimEnd('*', '.'), out var requested) ? requested : null;
-        ValidateKnown(entry.Kind, designer, client, version, LaunchArguments.Keys(arguments.Skip(1)));
+        string actual = verifyExecutable && OperatingSystem.IsWindows()
+            ? FileVersionInfo.GetVersionInfo(executable).FileVersion?.Replace(',', '.').Replace(" ", "") ?? ""
+            : RuntimePlatform.VersionFromPath(executable);
+        return Version.TryParse(actual, out var detected) && detected.Major == 8 ? detected
+            : Version.TryParse(resolvedVersion, out var requested) ? requested : null;
     }
     public static void ValidateKnown(string kind, bool designer, string client, Version? version, IEnumerable<string> keys)
     {

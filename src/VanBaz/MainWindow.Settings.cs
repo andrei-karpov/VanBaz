@@ -118,7 +118,7 @@ public partial class MainWindow
         form.Section("Каталоги и платформа");
         form.ActionButton("Каталоги установленных платформ и браузер…", () => SettingsAction(form, PlatformRoots_Click));
         form.Check("namefolder", "Именовать новую базу по каталогу", p.NewBaseNameFromFolder); form.Check("namedate", "Добавлять дату к имени новой базы", p.NewBaseNameWithDate);
-        form.Text("version", "Версия новых баз", p.DefaultVersion); form.BrowseText("folder", "Каталог новых баз", p.DefaultFolder, true);
+        form.Text("version", "Версия новых баз", p.DefaultVersion).ToolTip = PlatformSelector.Hint; form.BrowseText("folder", "Каталог новых баз", p.DefaultFolder, true);
         form.Text("templateroots", "Каталоги шаблонов CF", string.Join(Environment.NewLine, p.TemplateRoots), true); form.Note("Дополнительные каталоги шаблонов, по одному в строке. Стандартный каталог tmplts текущего пользователя читается автоматически.");
         form.Section("Источники списков");
         form.ActionButton("Штатные источники 1С и личные настройки…", () => SettingsAction(form, OfficialLists_Click));
@@ -160,11 +160,11 @@ public partial class MainWindow
             try { ColorConverter.ConvertFromString(form.Value("favorite")); ColorConverter.ConvertFromString(form.Value("missing")); foreach (string version in new[] { "8.1", "8.2", "8.3", "8.4", "8.5" }) ColorConverter.ConvertFromString(form.Value("color" + version)); }
             catch { return form.SetError("Цвет: #RRGGBB, например #8A0D06."); }
             if (form.Value("proxymode") == "Указать прокси" && (!Uri.TryCreate(form.Value("proxy"), UriKind.Absolute, out var proxy) || proxy.Scheme is not ("http" or "https") || proxy.UserInfo.Length > 0)) return form.SetError("Нужен HTTP(S)-адрес прокси без пароля.");
-            string requestedVersion = form.Value("version").TrimEnd('*', '.');
+            string requestedVersion = PlatformSelector.Normalize(form.Value("version"));
             if (!int.TryParse(form.Value("snapshotdays"), out int snapshotDays) || snapshotDays is < 1 or > 3650) return form.SetError("Интервал снимков: от1до3650дней.");
             foreach (string folder in form.Value("templateroots").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) if (!System.IO.Path.IsPathFullyQualified(folder)) return form.SetError("Для шаблонов укажите полные пути каталогов.");
-            if (requestedVersion != "7.7" && !System.Text.RegularExpressions.Regex.IsMatch(requestedVersion, @"^8\.\d+(?:\.\d+){0,2}$")) return form.SetError("Укажите версию новых баз: например 8.3 или 8.3.27.1719.");
-            if (!form.Flag("legacy77") && form.Value("version").TrimEnd('*', '.') == "7.7") return form.SetError("Для версии новых баз 7.7 включите её поддержку в разделе «Окно и запуск» или выберите версию 8.x.");
+            if (requestedVersion != "7.7" && !PlatformSelector.Valid(requestedVersion)) return form.SetError("Укажите версию новых баз или оставьте поле пустым для автоподбора.");
+            if (!form.Flag("legacy77") && requestedVersion == "7.7") return form.SetError("Для версии новых баз 7.7 включите её поддержку в разделе «Окно и запуск» или выберите версию 8.x.");
             if (form.Flag("hotkeys"))
             {
                 var keys = new[] { form.Value("showkey"), form.Value("traykey"), form.Value("screenkey") }.Select(GlobalHotkeys.Parse).ToList();
@@ -192,7 +192,7 @@ public partial class MainWindow
             p.EnableLegacy77 = form.Flag("legacy77");
             p.DefaultDoubleClickAction = form.Value("doubleclick");
             if (form.Flag("doubleall")) foreach (var b in catalog.Bases) b.DoubleClickAction = p.DefaultDoubleClickAction;
-            p.DefaultVersion = form.Value("version"); p.DefaultFolder = form.Value("folder");
+            p.DefaultVersion = PlatformSelector.Normalize(form.Value("version")); p.DefaultFolder = form.Value("folder");
             p.ProxyMode = form.Value("proxymode"); p.ProxyUser = form.Value("proxyuser"); p.ProxySecret = form.Secret("proxypass", p.ProxySecret);
             p.ProxyUrl = form.Value("proxy"); p.ProxyWindowsCredentials = form.Flag("proxywin");
             p.AutoSnapshot = form.Flag("snapshot");

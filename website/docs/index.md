@@ -2,8 +2,8 @@
 
 ВанБаз ведёт список подключений к базам 1С, запускает Предприятие и Конфигуратор, помогает выбирать платформу, хранить параметры запуска и обслуживать клиентский кэш. Доступны версии для Windows x64 и Linux x64 (Ubuntu и Debian).
 
-[Скачать для Windows](https://github.com/andrei-karpov/VanBaz/releases/download/v0.23.7/VanBaz-0.23.7-win-x64-portable.zip){ .md-button .md-button--primary }
-[Скачать для Linux](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.0/VanBaz-0.24.0-linux-x64.tar.gz){ .md-button }
+[Скачать для Windows](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-win-x64-portable.zip){ .md-button .md-button--primary }
+[Скачать для Linux](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-linux-x64.tar.gz){ .md-button }
 
 Для Ubuntu и Debian используйте [руководство Linux](linux.md): в нём описаны установка, перенос каталога и отличия от Windows. Остальные разделы этого руководства описывают Windows-версию.
 

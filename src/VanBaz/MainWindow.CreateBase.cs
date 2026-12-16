@@ -10,14 +10,15 @@ public partial class MainWindow
         if (!CanEdit || !IsBaseView) return;
         var placement = new NewBaseSelectionWindow("File", catalog.Settings.DefaultVersion, false, creating: true) { Owner = this };
         if (placement.ShowDialog() != true) return;
-        var form = CreateBaseDialog(); form.SetChoice("kind", placement.SelectedKind == "Server" ? "На сервере 1С" : "На компьютере"); form.PreserveChoice("version", placement.SelectedVersion);
+        var form = CreateBaseDialog(placement.SelectedVersion);
+        form.SetChoice("kind", placement.SelectedKind == "Server" ? "На сервере 1С" : "На компьютере");
         if (form.ShowDialog() != true || isolatedSession) return;
         var entry = ReadCreationEntry(form); string operation = "create:" + entry.Id; operations.Add(operation);
         try
         {
             string logs = Path.Combine(store.Folder, "Logs"); Directory.CreateDirectory(logs);
             string stem = Path.Combine(logs, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-create");
-            var info = BaseCreation.Build(entry, form.Value("template"), form.Value("locale"), stem + ".log", stem + ".result", platforms, ReadServerCreation(form));
+            var info = BaseCreation.Build(entry, form.Value("template"), form.Value("locale"), stem + ".log", stem + ".result", platforms, ReadServerCreation(form), platformInventory.Starter);
             StatusText.Text = "Создание базы: " + entry.Name;
             using var process = LaunchService.Start(info); await process.WaitForExitAsync();
             BaseCreation.RedactLog(stem + ".log", info.ArgumentList[1]);
@@ -27,7 +28,7 @@ public partial class MainWindow
         catch (Exception ex) { Error("Создание информационной базы", ex); }
         finally { operations.Remove(operation); }
     }
-    private FormDialog CreateBaseDialog()
+    private FormDialog CreateBaseDialog(string version)
     {
         var form = new FormDialog("Создание новой информационной базы", 780, 630) { Owner = this }; form.Section("Новая база");
         form.Text("name", "Наименование", "Новая база");
@@ -35,13 +36,13 @@ public partial class MainWindow
         form.BrowseText("folder", "Новый пустой каталог", catalog.Settings.DefaultFolder, true);
         form.Text("server", "Кластер серверов", ""); form.Text("reference", "Имя базы в кластере", "");
         form.Choice("group", "Группа", SelectedGroupPath, new[] { "" }.Concat(catalog.Groups.Select(g => g.Path)), true);
-        form.Choice("version", "Платформа", catalog.Settings.DefaultVersion, platforms.Where(p => p.ThickClient).Select(p => p.Version).Distinct(), true);
+        form.Choice("version", "Платформа", version, platforms.Where(p => p.ThickClient).Select(p => p.Version).Distinct(), true).ToolTip = PlatformSelector.Hint;
         form.Choice("arch", "Разрядность", "Авто", new[] { "Авто", "x64", "x86" });
         form.BrowseText("template", "Шаблон конфигурации", "", false, "Шаблон конфигурации|*.cf");
         form.ActionButton("Каталог установленных шаблонов…", () =>
         {
-            string requested = form.Value("version").TrimEnd('.', '*');
-            string selected = platforms.FirstOrDefault(p => p.ThickClient && (form.Value("arch") == "Авто" || form.Value("arch") == p.Architecture) && (p.Version == requested || p.Version.StartsWith(requested + ".", StringComparison.Ordinal)))?.Version ?? requested;
+            var entry = ReadCreationEntry(form);
+            string selected = PlatformSelector.Select(entry, platforms, thin: false, requireInstalled: false, starter: platformInventory.Starter)?.Version ?? entry.Version;
             var picker = new ConfigurationTemplateWindow(catalog.Settings.TemplateRoots.Prepend(ConfigurationTemplates.DefaultRoot).Distinct(StringComparer.OrdinalIgnoreCase), selected) { Owner = form };
             if (picker.ShowDialog() == true && picker.SelectedTemplate is { } template) { form.SetText("template", template.Source); form.SetText("name", template.Name); }
         });
@@ -62,11 +63,11 @@ public partial class MainWindow
         }
         kind.SelectionChanged += (_, _) => State(); State(); form.SetAcceptText("Создать");
         form.Section("Проверка команды");
-        form.ActionButton("Показать команду создания", () => FormDialog.ShowText(form, "Команда создания", LaunchService.Preview(BaseCreation.Build(ReadCreationEntry(form), form.Value("template"), form.Value("locale"), "create.log", "create.result", platforms, ReadServerCreation(form)))));
+        form.ActionButton("Показать команду создания", () => FormDialog.ShowText(form, "Команда создания", LaunchService.Preview(BaseCreation.Build(ReadCreationEntry(form), form.Value("template"), form.Value("locale"), "create.log", "create.result", platforms, ReadServerCreation(form), platformInventory.Starter))));
         form.Validate = () =>
         {
             if (form.Value("name").Length == 0 || form.Value("name").IndexOfAny(new[] { '\r', '\n', ']' }) >= 0) return form.SetError("Укажите корректное наименование.");
-            BaseCreation.Build(ReadCreationEntry(form), form.Value("template"), form.Value("locale"), "preview.log", "preview.result", platforms, ReadServerCreation(form)); return true;
+            BaseCreation.Build(ReadCreationEntry(form), form.Value("template"), form.Value("locale"), "preview.log", "preview.result", platforms, ReadServerCreation(form), platformInventory.Starter); return true;
         };
         return form;
     }

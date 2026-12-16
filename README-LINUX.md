@@ -2,7 +2,7 @@
 
 ВанБаз Linux x64 ведёт список баз 1С и запускает установленный нативный клиент. В приложении есть группы, поиск, избранное, история, параметры и профили запуска, темы, снимки каталога и инструменты обслуживания баз.
 
-[Скачать ВанБаз 0.24.0 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.0/VanBaz-0.24.0-linux-x64.tar.gz) · [SHA-256](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.0/VanBaz-0.24.0-linux-x64.tar.gz.sha256)
+[Скачать ВанБаз 0.24.1 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-linux-x64.tar.gz) · [SHA-256](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-linux-x64.tar.gz.sha256)
 
 ## Установка и запуск
 
@@ -17,16 +17,18 @@ sudo apt install libx11-6 libice6 libsm6 libfontconfig1 fonts-dejavu-core xdg-ut
 
 Интерфейс использует X11; при работе в Wayland нужен XWayland. Полный список системных требований приведён в [документации Avalonia](https://docs.avaloniaui.net/docs/deployment/linux).
 
-Распакуйте архив целиком в отдельную папку, где разрешена запись:
+Из каталога загрузок распакуйте архив в отдельную папку с правом записи.
 
 ```bash
 mkdir -p "$HOME/Applications/VanBaz"
-tar -xzf VanBaz-0.24.0-linux-x64.tar.gz -C "$HOME/Applications/VanBaz"
+tar -xzf VanBaz-0.24.1-linux-x64.tar.gz -C "$HOME/Applications/VanBaz"
 cd "$HOME/Applications/VanBaz"
 ./VanBaz
 ```
 
 Клиент 1С устанавливается отдельно. ВанБаз ищет версии в `/opt/1cv8`, `/opt/1cv8t`, `/opt/1C` и `/usr/lib/1cv8`. Дополнительные каталоги задаются в настройках. В свойствах базы можно указать исполняемый файл `1cv8` или `1cv8c` явно. Запускайте приложение от обычного пользователя.
+
+Если для базы указана 8.3, а установлен только подходящий клиент 8.5, ВанБаз выберет 8.5. Чтобы закрепить релиз для личной базы 8.x, в режиме «Специалист» или «Разработчик» откройте контекстное меню базы и выберите **Назначить версию**. Укажите полный номер релиза или выберите **Авто** для автоматического подбора. При сохранении ВанБаз снимет привязку к прежнему исполняемому файлу.
 
 ## Данные и перенос из Windows
 
@@ -116,4 +118,4 @@ cd "$HOME/Applications/VanBaz"
 bash publish-linux.sh
 ```
 
-В Windows та же сборка выполняется командой `./publish-linux.ps1`. Архив `VanBaz-0.24.0-linux-x64.tar.gz` и файл SHA-256 появятся в `packages`. Среда .NET, пользовательские данные и отладочные файлы в него не включаются.
+Для сборки в Windows выполните `./publish-linux.ps1`. В каталоге `packages` появятся архив с номером версии и файл SHA-256. В архив входят программа и её зависимости без среды .NET, пользовательских данных и отладочных файлов.

@@ -261,7 +261,7 @@ public partial class MainWindow
     private void LaunchOptions(bool designer)
     {
         if (Selected is not { } entry || !Enabled(designer ? "designer" : "launch")) return;
-        var f = new LaunchOptionsDialog(entry, LaunchProfile.From(entry, designer, CurrentClient), platforms, examples: CreateParameterExamples()) { Owner = this };
+        var f = new LaunchOptionsDialog(entry, LaunchProfile.From(entry, designer, CurrentClient), platforms, examples: CreateParameterExamples(), starter: platformInventory.Starter) { Owner = this };
         if (f.ShowDialog() != true) return;
         var profile = f.Read();
         if (f.SaveProfile && !Commit(() => catalog.LaunchProfiles.Add(profile))) return;
@@ -272,7 +272,9 @@ public partial class MainWindow
     {
         if (Selected is not { } b) return;
         var entry = b.Copy(); string client = CurrentClient; var available = platforms.ToList();
-        try { var text = await Task.Run(() => LaunchService.Preview(LaunchService.Build(entry, designer, client, available))); if (IsVisible) FormDialog.ShowText(this, "Команда запуска", text); }
+        var starter = platformInventory.Starter;
+        string mode = catalog.Settings.ConnectionMode;
+        try { var text = await Task.Run(() => LaunchService.Preview(LaunchService.Build(entry, designer, client, available, connectionMode: mode, starter: starter))); if (IsVisible) FormDialog.ShowText(this, "Команда запуска", text); }
         catch (Exception ex) { Error("Команда запуска", ex); }
     }
     private void StarterMenu_Click(object sender, RoutedEventArgs e)

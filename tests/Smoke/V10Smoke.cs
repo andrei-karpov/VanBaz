@@ -42,6 +42,28 @@ internal static class V10Smoke
         File.WriteAllText(path, exported.TrimEnd().TrimEnd('}') + ",\"UserSecret\":\"injected\"}"); check(Reject(() => LaunchProfileExchange.Import(path)), "Portable import refuses fields outside its allowlist");
         string cfg = Path.Combine(root, "1cestart.cfg"); File.WriteAllText(cfg, "; comment\nDefaultVersion=8.3=8.3.24.100\nUnused=private-secret\nDefaultVersion=8.2=8.2.19.10\n", Encoding.Unicode); var before = File.ReadAllBytes(cfg); string explained = StarterConfiguration.Explain(new[] { cfg });
         check(explained.Contains("8.3.24.100") && explained.Contains("8.2.19.10") && !explained.Contains("private-secret") && before.SequenceEqual(File.ReadAllBytes(cfg)), "DefaultVersion explanation reads all mappings without exposing unrelated settings or writing cfg");
+        var sample = V8iImporter.Parse("[Sample]\nConnect=Srvr=\"test\";Ref=\"sample\";\nVersion=8.3\n").Entries.Single();
+        var newer = new PlatformInfo("8.5.1.1150", AppContext.BaseDirectory, "x64") { ThickClient = true };
+        var only85 = new[] { newer };
+        check(LaunchService.Build(sample, false, "Авто", only85).FileName == exe && sample.Version == "8.3" &&
+            Reject(() => LaunchService.BuildCheck(sample, false, false, "check.log", only85)), "Issue #4: 8.3 can launch 8.5 without changing the base or switching maintenance branches");
+        var older = new PlatformInfo("8.3.24.100", Path.Combine(root, "old"), "x64") { ThickClient = true };
+        var latest = older with { Version = "8.3.24.1000", Directory = Path.Combine(root, "latest") };
+        var all = new[] { older, newer, latest };
+        File.WriteAllText(cfg, "DefaultVersion=8.3-8.3.24.100;x86_64_prt\n", Encoding.Unicode);
+        var starter = StarterConfiguration.Read(new[] { cfg });
+        check(PlatformSelector.Select(sample, all, false, false) == latest && PlatformSelector.Select(sample, all, false, false, starter: starter) == older &&
+            PlatformSelector.Select(sample, all, true, false) == null, "Numeric order, matching family, starter rule and client type");
+        var thinOnly = latest with { ThickClient = false, ThinClient = true };
+        var mixed = new[] { newer, thinOnly };
+        check(LaunchService.Build(sample, false, "Авто", mixed, requireInstalled: false).FileName == Path.Combine(latest.Directory, "1cv8c.exe") &&
+            LaunchService.Build(sample, true, "Авто", mixed, requireInstalled: false).FileName == exe, "Auto can use thin-only installation, Designer needs thick client");
+        sample.Version = latest.Version;
+        var fixedPlan = LaunchService.Build(sample, true, "Авто", all, requireInstalled: false, starter: starter);
+        check(fixedPlan.FileName == Path.Combine(latest.Directory, "1cv8.exe") && fixedPlan.ArgumentList.Contains("/AppAutoCheckVersion-") &&
+            Reject(() => LaunchService.Build(sample, false, "Авто", only85)), "Pinned release cannot switch to another installed version");
+        sample.Version = "8.3"; sample.Architecture = "x86";
+        check(Reject(() => LaunchService.Build(sample, false, "Авто", only85)), "Fallback honors explicit bitness");
         var settings = new Preferences { PlatformRoots = new() { "A", "B" }, DisabledPlatformRoots = new() { "a" } };
         using var stop = new CancellationTokenSource(); stop.Cancel(); bool cancelled = false; try { PlatformCatalog.Scan(new[] { root }, false, stop.Token); } catch (OperationCanceledException) { cancelled = true; }
         check(cancelled && PlatformCatalog.EnabledRoots(settings).SequenceEqual(new[] { "B" }), "Disabled platform roots are excluded and cancelled scans stop before traversal");
