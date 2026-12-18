@@ -5,7 +5,11 @@
 [Скачать для Windows](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-win-x64-portable.zip){ .md-button .md-button--primary }
 [Скачать для Linux](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-linux-x64.tar.gz){ .md-button }
 
-Для Ubuntu и Debian используйте [руководство Linux](linux.md): в нём описаны установка, перенос каталога и отличия от Windows. Остальные разделы этого руководства описывают Windows-версию.
+Для скачивания доступна версия **0.24.1**. В [журнале изменений](https://github.com/andrei-karpov/VanBaz/blob/main/docs/CHANGELOG.md) описаны выпуски для обеих систем.
+
+В [руководстве Linux](linux.md) описаны установка, перенос каталога и работа в Ubuntu и Debian. Остальные разделы относятся к Windows.
+
+Версия **0.24.2** ещё не выпущена. В ней можно [запустить несколько баз одной командой](launch.md#multiple). При [сворачивании в трей](launch.md#tray) окно использует системную анимацию Windows, если она включена.
 
 ## С чего начать
 
