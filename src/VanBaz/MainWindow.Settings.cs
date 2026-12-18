@@ -14,7 +14,7 @@ public partial class MainWindow
         menu.Opening += (_, _) => PopulateTrayMenu(menu);
         tray.ContextMenuStrip = menu; tray.DoubleClick += (_, _) => Dispatcher.Invoke(ShowFromTray); RefreshTrayMenu();
         tray.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Dispatcher.Invoke(ShowFromTray); };
-        StateChanged += (_, _) => { if (WindowState != WindowState.Minimized) lastWindowState = WindowState; if (WindowState == WindowState.Minimized && catalog.Settings.MinimizeToTray) HideToTray(); };
+        StateChanged += WindowStateChanged;
         Closing += (_, e) =>
         {
             if (Application.Current is App { IsFatalShutdown: true }) return;
@@ -26,7 +26,7 @@ public partial class MainWindow
                 // Do not invalidate the journal's exact before/after hashes with window preferences.
                 if (HasPendingCatalogRecovery()) return;
                 SaveWindowPlacement();
-                catalog.Settings.SelectedId = Selected?.Id ?? ""; catalog.Settings.CollapsedGroups = collapsed.ToList(); store.Save(catalog);
+                catalog.Settings.SelectedId = Selected?.Id ?? selectedBases.FirstOrDefault()?.Id ?? ""; catalog.Settings.CollapsedGroups = collapsed.ToList(); store.Save(catalog);
             }
             catch (Exception ex) { e.Cancel = true; exitRequested = false; Error("Не удалось сохранить каталог", ex, applicationActions: false); }
         };

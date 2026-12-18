@@ -19,6 +19,7 @@ if (args.Contains("--clipboard-read-test")) { NativeClipboardSmoke.Run(true); re
 if (args.FirstOrDefault() is "ENTERPRISE" or "DESIGNER" or "CREATEINFOBASE" or "enterprise" or "config" || args.FirstOrDefault()?.StartsWith("https://example.invalid/", StringComparison.Ordinal) == true)
 {
     string capture = Environment.GetEnvironmentVariable("VANBAZ_CAPTURE")!;
+    if (Directory.Exists(capture)) capture = Path.Combine(capture, Environment.ProcessId + ".json");
     File.WriteAllText(capture + ".writing", JsonSerializer.Serialize(args));
     File.Move(capture + ".writing", capture, true);
     return;

@@ -37,7 +37,7 @@ public sealed partial class MainWindow
         Bases.AddHandler(PointerPressedEvent, (_, e) =>
         {
             dragRow = null; dragging = false;
-            if (!State.CanEdit || busy || !e.GetCurrentPoint(Bases).Properties.IsLeftButtonPressed || e.Source is not Control control || control.GetVisualAncestors().Prepend(control).OfType<Button>().Any()) return;
+            if (!State.CanEdit || busy || MultipleBases || e.KeyModifiers != KeyModifiers.None || !e.GetCurrentPoint(Bases).Properties.IsLeftButtonPressed || e.Source is not Control control || control.GetVisualAncestors().Prepend(control).OfType<Button>().Any()) return;
             dragRow = control.GetVisualAncestors().Prepend(control).OfType<DataGridRow>().FirstOrDefault()?.DataContext as CatalogRow; dragOrigin = e.GetPosition(Bases);
         }, RoutingStrategies.Tunnel);
         Bases.AddHandler(PointerMovedEvent, (_, e) => { var point = e.GetPosition(Bases); if (dragRow != null && e.GetCurrentPoint(Bases).Properties.IsLeftButtonPressed && Math.Abs(point.X - dragOrigin.X) + Math.Abs(point.Y - dragOrigin.Y) > 8) { dragging = true; Bases.Cursor = new Cursor(StandardCursorType.SizeAll); } }, RoutingStrategies.Tunnel);
@@ -110,7 +110,7 @@ public sealed partial class MainWindow
     }
     private Task MoveRow(int direction)
     {
-        RequireEdit(); if (Bases.SelectedItem is not CatalogRow source) return Task.CompletedTask;
+        RequireEdit(); if (MultipleBases || Bases.SelectedItem is not CatalogRow source) return Task.CompletedTask;
         var peers = rows.Where(r => r.IsGroup == source.IsGroup && (r.IsGroup ? ParentGroup(r.Group) == ParentGroup(source.Group) : r.Group == source.Group)).ToList(); int target = peers.IndexOf(source) + direction;
         return target >= 0 && target < peers.Count ? Reorder(source, peers[target], direction > 0) : Task.CompletedTask;
     }

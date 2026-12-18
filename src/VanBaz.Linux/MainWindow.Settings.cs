@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         f.Section("Общие"); f.Choice("mode", "Режим работы", State.Mode, new[] { "Пользователь", "Специалист", "Разработчик" }).IsEnabled = !Program.Startup.LockMode;
         f.Choice("after", "После запуска базы", p.AfterLaunchAction, new[] { "Ничего не делать", "Свернуть в панель задач", "Свернуть в трей", "Закрыть ВанБаз" });
         f.Check("repeat", "Предупреждать о повторном запуске через ВанБаз", p.MonitorRepeatedLaunch);
+        f.Check("minimize", "При сворачивании скрывать в трей", p.MinimizeToTray);
         f.Check("close", "При закрытии скрывать в трей", p.CloseToTray); f.Check("escape", "Escape скрывает окно в трей", p.EscapeToTray);
         f.Check("tray", "Значок трея виден и открывает ВанБаз", TrayConfirmed);
         f.Note("В GNOME для трея может понадобиться расширение AppIndicator. Отметьте видимость после проверки значка. Пока она не подтверждена, окно не скрывается из панели задач. Повторный запуск приложения возвращает уже открытое окно.");
@@ -35,6 +36,7 @@ public sealed partial class MainWindow
         if (!await f.ShowDialog<bool>(this)) return;
         string? changedMode = !Program.Startup.LockMode && f.Value("mode") != State.Mode ? f.Value("mode") : null;
         State.Change(c => { var s = c.Settings; if (changedMode != null) s.InterfaceMode = changedMode; s.AfterLaunchAction = f.Value("after"); s.MonitorRepeatedLaunch = f.Flag("repeat"); s.CloseToTray = f.Flag("close"); s.EscapeToTray = f.Flag("escape"); s.SourceSettings["Linux.TrayConfirmed"] = f.Flag("tray") ? "1" : "0";
+            s.MinimizeToTray = f.Flag("minimize");
             s.AutoSnapshot = f.Flag("snapshot"); s.AutoSnapshotDays = int.Parse(f.Value("days")); s.DefaultVersion = f.Value("version"); s.DefaultFolder = f.Value("folder"); s.PlatformRoots = Lines(f.Value("roots")); s.TemplateRoots = Lines(f.Value("templates")); s.ConnectionMode = f.Value("connection"); s.EnableLegacy77 = f.Flag("legacy");
             s.SourceSettings["Linux.Configurations"] = f.Value("configs"); s.FontName = f.Value("font"); s.FontSize = double.Parse(f.Value("size"), CultureInfo.InvariantCulture); s.RowHeight = double.Parse(f.Value("height"), CultureInfo.InvariantCulture); if (s.Alphabetical != f.Flag("alpha")) { s.SortColumn = ""; s.SortDescending = false; } s.Alphabetical = f.Flag("alpha"); s.ShowPlatform = f.Flag("platform"); s.ShowDate = f.Flag("date"); s.ShowSize = f.Flag("sizecol");
             s.ProxyMode = f.Value("proxy"); s.ProxyUrl = f.Value("proxyurl"); s.ProxyUser = f.Value("proxyuser"); if (f.Value("proxypass").Length > 0) s.ProxySecret = SecretStore.Protect(f.Value("proxypass")); });
@@ -91,6 +93,11 @@ public sealed partial class MainWindow
         Style<TextBox>(new Setter(BackgroundProperty, Brush("Surface")), new Setter(ForegroundProperty, Brush("Text")), new Setter(BorderBrushProperty, Brush("Border")));
         Style<ComboBox>(new Setter(BackgroundProperty, Brush("Surface")), new Setter(ForegroundProperty, Brush("Text")));
         Style<DataGrid>(new Setter(BackgroundProperty, Brush("Surface")), new Setter(ForegroundProperty, Brush("Text")));
+        // Paint selected cells above the row selection overlay in SimpleTheme.
+        var selectedCell = new Style(s => s.OfType<DataGridRow>().Class(":selected").Descendant().OfType<DataGridCell>());
+        selectedCell.Setters.Add(new Setter(BackgroundProperty, Brush("Selection")));
+        selectedCell.Setters.Add(new Setter(ForegroundProperty, Brush("SelectionText")));
+        themeStyles.Add(selectedCell);
         Style<DataGridRow>(new Setter(BackgroundProperty, Brush("Surface")), new Setter(ForegroundProperty, new Avalonia.Data.Binding(nameof(CatalogRow.Foreground))));
         var selected = new Style(s => s.OfType<DataGridRow>().Class(":selected")); selected.Setters.Add(new Setter(BackgroundProperty, Brush("Selection"))); selected.Setters.Add(new Setter(ForegroundProperty, Brush("SelectionText"))); themeStyles.Add(selected);
         var rowHover = new Style(s => s.OfType<DataGridRow>().Class(":pointerover").Not(x => x.Class(":selected"))); rowHover.Setters.Add(new Setter(BackgroundProperty, Brush("Hover"))); themeStyles.Add(rowHover);

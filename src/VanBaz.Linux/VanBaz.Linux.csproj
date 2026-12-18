@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>VanBaz</AssemblyName>
     <RootNamespace>VanBaz.Desktop</RootNamespace>
-    <Version>0.24.1</Version>
+    <Version>0.24.2</Version>
     <AvaloniaVersion>12.1.2</AvaloniaVersion>
   </PropertyGroup>
   <ItemGroup>

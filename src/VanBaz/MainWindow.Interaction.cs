@@ -12,6 +12,9 @@ public partial class MainWindow
 {
     private bool IsBaseView => BasesTab.IsChecked == true || LegacyTab.IsChecked == true;
     private bool CanEdit => !locked && operations.Count == 0 && InterfaceMode != "Пользователь";
+    private bool CanLaunchSelection => MultipleBases
+        ? !locked && operations.Count == 0 && (catalog.Settings.EnableLegacy77 || selectedBases.All(b => b.Version != "7.7"))
+        : CanUseBase;
     private bool CanUseBase => !locked && operations.Count == 0 && Selected != null && (catalog.Settings.EnableLegacy77 || Selected.Version != "7.7");
     private bool IsV8 => Selected is { Version: not "7.7", Kind: not "Web" };
     private string lastSelectedBaseId = "";
@@ -93,8 +96,8 @@ public partial class MainWindow
         "edit" => CanEdit,
         "mode" => !locked && !modeLocked && operations.Count == 0,
         "idle" => !locked && operations.Count == 0,
-        "launch" => CanUseBase,
-        "designer" => CanUseBase && CanEdit && Selected?.Kind != "Web",
+        "launch" => CanLaunchSelection,
+        "designer" => CanLaunchSelection && CanEdit && (MultipleBases ? selectedBases.All(b => b.Kind != "Web") : Selected?.Kind != "Web"),
         "v8" => CanUseBase && CanEdit && IsV8,
         "legacy" => CanUseBase && CanEdit && Selected is { Version: "7.7", Kind: "File" },
         "file" => CanUseBase && CanEdit && IsV8 && Selected?.Kind == "File",
@@ -104,7 +107,7 @@ public partial class MainWindow
         "favorite" => CanUseBase,
         "properties" => CanEdit && IsBaseView && (Selected != null || IsRealGroup),
         "delete" => CanEdit && IsBaseView && (Selected is { DisallowDelete: false } || IsRealGroup),
-        "row" => IsBaseView && BasesGrid.SelectedItem != null && !locked,
+        "row" => IsBaseView && BasesGrid.SelectedItem != null && !locked && operations.Count == 0,
         "tree" => IsBaseView && !locked,
         "history" => HistoryTab.IsChecked == true && Selected != null,
         "unavailable" => false,
@@ -122,12 +125,17 @@ public partial class MainWindow
             string reason = operations.Count > 0 ? "Дождитесь завершения текущей операции." : locked ? "Программа заблокирована." :
                 key == "refresh" && scanning ? "Обновление уже выполняется." : !CanEdit && key is "edit" or "v8" or "file" or "lock" or "properties" or "delete" or "command" or "designer" ? "Недоступно в режиме «Пользователь»." :
                 key == "command" ? "Выберите команду." : key == "v8" || key == "file" || key == "lock" ? "Выберите подходящую базу 1С 8.x." : "Выберите подходящую запись в текущем разделе.";
-            control.ToolTip = enabled ? hint : hint + "\n" + reason;
+            if (MultipleBases && key == "row") control.ToolTip = "Действия с выбранными базами";
+            else if (MultipleBases && key is "launch" or "designer")
+                control.ToolTip = enabled ? $"Запустить выбранные базы ({selectedBases.Length}) · " + (key == "launch" ? "F3" : "F4")
+                    : key == "designer" && selectedBases.Any(b => b.Kind == "Web") ? "Для запуска Конфигуратора снимите выделение с веб-баз." : reason;
+            else control.ToolTip = enabled ? hint : hint + "\n" + reason;
         }
         BaseToolbar.Visibility = TreeToolbar.Visibility = Visible(IsBaseView); HistoryToolbar.Visibility = Visible(HistoryTab.IsChecked == true);
         VersionFilter.Visibility = Visible(BasesTab.IsChecked == true);
         LegacyToolsButton.Visibility = Visible(catalog.Settings.EnableLegacy77 && LegacyTab.IsChecked == true);
         LegacyToolsButton.IsEnabled = !locked && operations.Count == 0;
+        SessionGroup.Visibility = Visible(InterfaceMode == "Разработчик" && !MultipleBases);
         SessionGroup.IsEnabled = CanUseBase && Selected?.Version != "7.7" && Selected?.Kind != "Web";
         BusyIndicator.Visibility = Visible(operations.Count > 0 || scanning);
         StarterPanel.Visibility = Visible(catalog.Settings.ShowStarter);
@@ -157,6 +165,12 @@ public partial class MainWindow
     private ContextMenu BaseActions()
     {
         var menu = NewMenu();
+        if (MultipleBases)
+        {
+            menu.Items.Add(Item($"1С:Предприятие ({selectedBases.Length})", Enterprise_Click, "launch", "F3"));
+            menu.Items.Add(Item($"Конфигуратор ({selectedBases.Length})", Designer_Click, "designer", "F4"));
+            return menu;
+        }
         if (Selected is { } b)
         {
             menu.Items.Add(Item("1С:Предприятие", Enterprise_Click, "launch", "F3"));
@@ -242,6 +256,7 @@ public partial class MainWindow
     }
     private ContextMenu CreateLaunchMenu(bool designer)
     {
+        if (MultipleBases) return BaseActions();
         var menu = NewMenu(); string key = designer ? "designer" : "launch";
         menu.Items.Add(Item("Запустить", (_, _) => Launch(designer), key, designer ? "F4" : "F3"));
         menu.Items.Add(Item("Параметры на один запуск…", (_, _) => LaunchOptions(designer), key, designer ? "Ctrl+F4" : "Ctrl+F3"));
@@ -308,7 +323,7 @@ public partial class MainWindow
     {
         if (sender is not Button { DataContext: ListRow { Entry: { } b } row, Tag: string action } button) return;
         if (!InteractionAvailable || !BasesGrid.Items.Contains(row)) return;
-        BasesGrid.SelectedItem = row;
+        SelectOnly(row);
         if (action == "favorite") Favorite_Click(sender, e); else if (action == "edit") Edit_Click(sender, e);
         else if (action == "launch") Launch(false);
         else if (action == "launch-menu") { var menu = CreateLaunchMenu(false); menu.Items.Insert(1, Item("Конфигуратор", Designer_Click, "designer", "F4")); OpenMenu(button, menu); }
@@ -321,7 +336,7 @@ public partial class MainWindow
         return false;
     }
     private void Grid_Disclosure_Click(object sender, RoutedEventArgs e)
-    { if (sender is Button { DataContext: ListRow row } && row.IsGroup) { BasesGrid.SelectedItem = row; ToggleSelectedGroup(); e.Handled = true; } }
+    { if (sender is Button { DataContext: ListRow row } && row.IsGroup) { SelectOnly(row); ToggleSelectedGroup(); e.Handled = true; } }
     private void ContextSelectionChanged(object sender, SelectionChangedEventArgs e) { if (ready) UpdateSelection(); }
     private void History_RightClick(object sender, MouseButtonEventArgs e) { if (FindRow(e.OriginalSource) is { } row) HistoryGrid.SelectedItem = row.Item; else HistoryGrid.SelectedItem = null; }
     private void HandleInteractionKey(KeyEventArgs e)
@@ -348,7 +363,7 @@ public partial class MainWindow
         if (key is Key.F3 or Key.F4 && modifiers is ModifierKeys.None or ModifierKeys.Control or ModifierKeys.Shift)
         {
             bool designer = key == Key.F4;
-            Do(() => { if (!Enabled(designer ? "designer" : "launch")) return; if (modifiers == ModifierKeys.Control) LaunchOptions(designer); else Launch(designer, clearLogin: modifiers == ModifierKeys.Shift); }); return;
+            Do(() => { if (!Enabled(designer ? "designer" : "launch")) return; if (modifiers == ModifierKeys.Control && !MultipleBases) LaunchOptions(designer); else Launch(designer, clearLogin: modifiers == ModifierKeys.Shift); }); return;
         }
         if (key == Key.F9 && modifiers == ModifierKeys.Alt) { Do(() => { if (CanEdit) ActualReleases_Click(this, e); }); return; }
         if (key == Key.F9 && modifiers == ModifierKeys.None) { Do(() => { if (Enabled("v8")) CheckUpdates_Click(this, e); }); return; }
@@ -367,6 +382,7 @@ public partial class MainWindow
         if (modifiers == ModifierKeys.None && key is Key.F11 or Key.F12 && IsBaseView)
         { Do(() => { if (key == Key.F11) Collapse_Click(this, e); else Expand_Click(this, e); }); return; }
         if (key == Key.Insert && modifiers == ModifierKeys.Control && IsBaseView) { Do(() => { if (CanEdit) AddGroup_Click(this, e); }); return; }
+        if (key == Key.Enter && modifiers == ModifierKeys.Control && MultipleBases && BasesGrid.IsKeyboardFocusWithin) { Do(() => Launch(false)); return; }
         if (modifiers != ModifierKeys.None) return;
         if (key == Key.Insert) { Do(() => { if (!CanEdit) return; if (IsBaseView) AddBase(); }); }
         else if (key == Key.Delete) { Do(() => { if (IsBaseView && BasesGrid.IsKeyboardFocusWithin && Enabled("delete")) Delete_Click(this, e); }); }
@@ -382,12 +398,12 @@ public partial class MainWindow
     {
         SearchBox.Clear(); collapsed.Remove("@favorites"); BuildRows();
         var row = ((IEnumerable<ListRow>)BasesGrid.ItemsSource).FirstOrDefault(r => r.GroupKey == "@favorites");
-        if (row != null) { BasesGrid.SelectedItem = row; BasesGrid.ScrollIntoView(row); BasesGrid.Focus(); }
+        if (row != null) { SelectOnly(row); BasesGrid.ScrollIntoView(row); BasesGrid.Focus(); }
         else StatusText.Text = "В этом разделе пока нет избранных баз.";
     }
     private void RelocatePaths_Click(object sender, RoutedEventArgs e)
         => ShowRelocation();
-    private void Help_Click(object sender, RoutedEventArgs e) => FormDialog.ShowText(this, "Клавиши и действия", "F3 / F4 — Предприятие / Конфигуратор\nCtrl+F3 / Ctrl+F4 — параметры на один запуск\nShift+F3 / Shift+F4 — запросить вход в 1С\nF5 — обновить сведения\nF6 — настройки\nF8 — избранное\nF9 / Alt+F9 — релиз базы / актуальные релизы\nF11 / F12 — свернуть / развернуть группы\nCtrl+F — поиск, Escape — очистить поиск\nInsert / Ctrl+Insert — база / группа\nAlt+Enter — свойства выбранного элемента\nCtrl+L — снимки каталога\nCtrl+B — закладки\nF1 / Alt+F1 — справка\nAlt+F11 — системное меню\nCtrl+M / Alt+M — следующий монитор\n\nЩелчок по группе выделяет её. Стрелка слева и двойной щелчок сворачивают группу. Правое меню относится к строке под указателем. На вкладке истории Enter находит базу; Delete не удаляет её.");
+    private void Help_Click(object sender, RoutedEventArgs e) => FormDialog.ShowText(this, "Клавиши и действия", "Ctrl+щелчок — добавить базу к выделению или снять выделение\nEnter или F3 — открыть выбранные базы в 1С:Предприятии\nF4 — открыть в Конфигураторе, если среди выбранных баз нет веб-баз\nCtrl+F3 / Ctrl+F4 — параметры на один запуск для одной базы\nShift+F3 / Shift+F4 — запросить вход в 1С\nF5 — обновить сведения\nF6 — настройки\nF8 — избранное\nF9 / Alt+F9 — релиз базы / актуальные релизы\nF11 / F12 — свернуть / развернуть группы\nCtrl+F — поиск, Escape — очистить поиск\nInsert / Ctrl+Insert — база / группа\nAlt+Enter — свойства выбранного элемента\nCtrl+L — снимки каталога\nCtrl+B — закладки\nF1 / Alt+F1 — справка\nAlt+F11 — системное меню\nCtrl+M / Alt+M — следующий монитор\n\nЩелчок по группе выделяет её. Стрелка слева и двойной щелчок сворачивают группу. Щёлкните правой кнопкой по выделенной строке, чтобы открыть меню для всех выбранных баз. В истории Enter находит базу в списке.");
 }
 
 internal sealed class OperationSet

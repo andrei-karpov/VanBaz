@@ -97,8 +97,15 @@ public partial class MainWindow
     private void RepairDisplay()
     {
         if (displaySource == null || !WindowGeometry.Valid(preferredPlacement)) return;
-        var state = inTray ? trayWindowState : WindowState == WindowState.Minimized ? lastWindowState : WindowState;
-        bool minimized = !inTray && WindowState == WindowState.Minimized;
+        if (inTray)
+        {
+            // Refit on restore, without showing a minimized window during a display change.
+            trayDisplays = null;
+            knownDisplays = DisplayAreas();
+            return;
+        }
+        var state = WindowState == WindowState.Minimized ? lastWindowState : WindowState;
+        bool minimized = WindowState == WindowState.Minimized;
         PlaceNormalWindow();
         WindowState = state;
         if (minimized) WindowState = WindowState.Minimized;

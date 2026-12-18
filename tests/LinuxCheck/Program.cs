@@ -91,7 +91,24 @@ internal static class Check
         await window.SortBy("Name"); await window.SortBy("Name"); var orderedRows = window.Bases.ItemsSource!.Cast<CatalogRow>().ToArray(); int header = Array.FindIndex(orderedRows, r => r.IsGroup && r.Group == "Учебные базы"); Assert(header >= 0 && orderedRows[header + 1].Entry?.Group == "Учебные базы", "Sorting detached a base from its group header.");
         window.State.Change(c => c.Settings.InterfaceMode = "Пользователь"); window.Refresh(server.Id); Assert(!Button(window, "Settings").IsEnabled && !Button(window, "Designer").IsEnabled && Button(window, "Enterprise").IsEnabled, "User mode command permissions differ."); window.State.Change(c => c.Settings.InterfaceMode = "Разработчик"); window.Refresh(server.Id);
         string output = Path.Combine(root, "ui-argv.bin"); Environment.SetEnvironmentVariable("VANBAZ_CHECK_ARGV", output); Click(Button(window, "Enterprise")); await Wait(() => window.State.Catalog.History.Count == 1 && Button(window, "Enterprise").IsEnabled, "Enterprise button did not launch or write history."); Assert(File.Exists(output), "Native client spy did not receive arguments from the UI.");
-        var tray = TrayIcon.GetIcons(Application.Current!)?.Single(); window.Hide(); Assert(InstanceChannel.SendExisting(window.State.Store.Folder, Array.Empty<string>()), "Second-instance activation pipe unavailable."); await Wait(() => window.IsVisible, "Second invocation did not restore hidden window."); Assert(ReferenceEquals(tray, TrayIcon.GetIcons(Application.Current!)?.Single()), "Restoring the window recreated its tray icon.");
+        if (OperatingSystem.IsLinux())
+        {
+            var another = new BaseEntry { Name = "Вторая учебная база", Kind = "Server", Location = "test-server/second", Executable = server.Executable };
+            window.State.Change(c =>
+            {
+                c.Bases.Add(another);
+                c.Settings.SourceSettings["Linux.TrayConfirmed"] = "1";
+                c.Settings.AfterLaunchAction = "Свернуть в трей";
+            });
+            window.Refresh(server.Id);
+            window.Bases.SelectedItems.Add(window.Bases.ItemsSource!.Cast<CatalogRow>().Single(r => r.Entry?.Id == another.Id));
+            Assert(window.Bases.SelectionMode == DataGridSelectionMode.Extended && !Button(window, "Properties").IsEnabled, "Multi-selection allowed single-item edits.");
+            await Task.Delay(180); Image(window, "selection.png");
+            Click(Button(window, "Enterprise"));
+            await Wait(() => window.State.Catalog.History.Count == 3 && !window.IsVisible, "Expected two launches and a minimized tray window.");
+            Assert(window.State.Catalog.History.Take(2).Select(h => h.BaseId).Distinct().Count() == 2 && window.Bases.SelectedItems.Count == 2, "Selection or history lost after launching.");
+        }
+        var tray = TrayIcon.GetIcons(Application.Current!)?.Single(); if (window.IsVisible) window.Hide(); Assert(InstanceChannel.SendExisting(window.State.Store.Folder, Array.Empty<string>()), "Second-instance activation pipe unavailable."); await Wait(() => window.IsVisible && window.WindowState != WindowState.Minimized, "Second invocation did not restore hidden window."); Assert(ReferenceEquals(tray, TrayIcon.GetIcons(Application.Current!)?.Single()), "Restoring the window recreated its tray icon.");
         Console.WriteLine("PASS native settings, properties, themes, search, permissions, launch button and instance restore");
     }
 }

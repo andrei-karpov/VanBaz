@@ -7,28 +7,51 @@ namespace VanBaz.Desktop;
 
 public sealed partial class MainWindow
 {
-    private Task Launch(bool designer) => LaunchCopy(RequireBase().Copy(), designer, sessionClient.SelectedItem as string ?? "Авто");
-    private async Task LaunchCopy(BaseEntry entry, bool designer, string client, Window? owner = null)
+    private Task Launch(bool designer) => MultipleBases
+        ? LaunchEntries(selectedBases.Select(b => b.Copy()).ToArray(), designer, "Авто")
+        : LaunchCopy(RequireBase().Copy(), designer, sessionClient.SelectedItem as string ?? "Авто");
+
+    private Task LaunchCopy(BaseEntry entry, bool designer, string client, Window? owner = null)
+        => LaunchEntries(new[] { entry }, designer, client, owner);
+
+    private async Task LaunchEntries(BaseEntry[] entries, bool designer, string client, Window? owner = null)
     {
         if (designer) RequireEdit();
-        if (entry.Kind == "File" && (!Path.IsPathFullyQualified(entry.Location) || !Directory.Exists(entry.Location))) throw new IOException("Каталог файловой базы не найден. Исправьте путь Linux в свойствах записи.");
-        if (entry.Kind == "Web" && entry.WebOptions.Speed == "Выбирать при запуске")
+        if (entries.Length > 1 && entries.Any(b => b.Version == "7.7" || designer && b.Kind == "Web")) return;
+        var batch = await LaunchBatch.RunAsync(entries, designer, b => StartClientAsync(b, designer, client, owner));
+        int count = batch.Started.Count;
+        if (count > 0)
         {
-            var f = new Dialog("Скорость соединения", 500, 300, "Запустить"); f.Choice("speed", "Скорость", "Обычная", new[] { "Обычная", "Низкая" }); if (!await f.ShowDialog<bool>(owner ?? this)) return; entry.WebOptions.Speed = f.Value("speed");
+            State.Change(batch.Record);
+            Refresh(entries.Length > 1 ? null : entries[0].Id);
         }
-        if (State.Catalog.Settings.ConnectionMode == "/IBName") (State.Official ?? throw new IOException("Штатный список не подключён.")).ValidateLaunchName(entry);
-        string mode = designer ? "Конфигуратор" : "Предприятие";
-        if (State.Catalog.Settings.MonitorRepeatedLaunch && LaunchBehavior.Running(State.Catalog.History, entry.Id, mode) != null && !await Dialog.Confirm(owner ?? this, "Повторный запуск", "Через ВанБаз уже открыт процесс этой базы в режиме «" + mode + "». Открыть ещё один?")) return;
-        var plan = LaunchService.Build(entry, designer, client, State.Platforms, connectionMode: State.Catalog.Settings.ConnectionMode, starter: State.Starter);
-        using var process = LaunchService.Start(plan); DateTime? started = null; try { started = process.StartTime; } catch (InvalidOperationException) { }
-        State.Change(c => { var b = c.Bases.FirstOrDefault(b => b.Id == entry.Id); if (b != null) b.LastLaunch = DateTime.Now; c.History.Insert(0, new() { BaseId = entry.Id, Name = entry.Name, Mode = mode, Time = DateTime.Now, ProcessId = process.Id, ProcessStarted = started }); c.History = c.History.Take(200).ToList(); });
-        Refresh(entry.Id); status.Text = "Запущено: " + entry.Name + " · " + mode;
+        if (entries.Length > 1)
+        {
+            status.Text = $"Запущено баз: {count} из {entries.Length}";
+            if (batch.Errors.Length > 0) await Dialog.Info(owner ?? this, "Не удалось запустить некоторые базы", batch.Errors);
+        }
+        else if (count > 0) status.Text = "Запущено: " + entries[0].Name + " · " + batch.Started[0].Mode;
+        if (count != entries.Length) return;
         switch (State.Catalog.Settings.AfterLaunchAction)
         {
             case "Свернуть в панель задач": WindowState = WindowState.Minimized; break;
-            case "Свернуть в трей": if (TrayConfirmed) Hide(); else { WindowState = WindowState.Minimized; status.Text += ". Скрытие в трей включается после проверки значка в настройках."; } break;
+            case "Свернуть в трей": if (TrayConfirmed) HideToTray(); else { WindowState = WindowState.Minimized; status.Text += ". Скрытие в трей включается после проверки значка в настройках."; } break;
             case "Закрыть ВанБаз": await Exit(); break;
         }
+    }
+
+    private async Task<Process?> StartClientAsync(BaseEntry entry, bool designer, string client, Window? owner)
+    {
+        if (entry.Kind == "File" && (!Path.IsPathFullyQualified(entry.Location) || !Directory.Exists(entry.Location))) throw new IOException("Каталог файловой базы не найден. Исправьте путь Linux в свойствах записи.");
+        if (entry.Kind == "Web" && entry.WebOptions.Speed == "Выбирать при запуске")
+        {
+            var f = new Dialog("Скорость соединения · " + entry.Name, 500, 300, "Запустить"); f.Choice("speed", "Скорость", "Обычная", new[] { "Обычная", "Низкая" }); if (!await f.ShowDialog<bool>(owner ?? this)) return null; entry.WebOptions.Speed = f.Value("speed");
+        }
+        if (State.Catalog.Settings.ConnectionMode == "/IBName") (State.Official ?? throw new IOException("Штатный список не подключён.")).ValidateLaunchName(entry);
+        string mode = designer ? "Конфигуратор" : "Предприятие";
+        if (State.Catalog.Settings.MonitorRepeatedLaunch && LaunchBehavior.Running(State.Catalog.History, entry.Id, mode) != null && !await Dialog.Confirm(owner ?? this, "Повторный запуск", "База «" + entry.Name + "» уже открыта в режиме «" + mode + "». Открыть ещё один сеанс?")) return null;
+        var plan = LaunchService.Build(entry, designer, client, State.Platforms, connectionMode: State.Catalog.Settings.ConnectionMode, starter: State.Starter);
+        return LaunchService.Start(plan);
     }
     private async Task LaunchParameters(bool designer)
     {

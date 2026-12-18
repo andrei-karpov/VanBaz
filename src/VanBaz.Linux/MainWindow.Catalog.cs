@@ -66,7 +66,7 @@ public sealed partial class MainWindow
     }
     private async Task Rename()
     {
-        RequireEdit(); var row = Bases.SelectedItem as CatalogRow; if (row == null) return;
+        RequireEdit(); if (MultipleBases) return; var row = Bases.SelectedItem as CatalogRow; if (row == null) return;
         var f = new Dialog("Переименовать", 600, 300); f.Text("name", row.IsGroup ? "Путь группы" : "Наименование", row.Entry?.Name ?? row.Group);
         f.Validate = () => Need(!string.IsNullOrWhiteSpace(f.Value("name")), "Введите наименование.");
         if (!await f.ShowDialog<bool>(this)) return;
@@ -80,7 +80,7 @@ public sealed partial class MainWindow
     }
     private async Task Delete()
     {
-        RequireEdit(); var row = Bases.SelectedItem as CatalogRow; if (row == null) return;
+        RequireEdit(); if (MultipleBases) return; var row = Bases.SelectedItem as CatalogRow; if (row == null) return;
         if (row.Entry == null)
         {
             if (State.Catalog.Bases.Any(b => b.Group == row.Group || b.Group.StartsWith(row.Group + "/", StringComparison.Ordinal))) throw new InvalidOperationException("Сначала перенесите или удалите базы этой группы.");

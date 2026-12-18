@@ -25,7 +25,6 @@ public partial class MainWindow
         LegacyTab.Visibility = LegacyListMenu.Visibility = Visible(p.EnableLegacy77);
         if (!p.EnableLegacy77 && LegacyTab.IsChecked == true) BasesTab.IsChecked = true;
         Title = "ВанБаз — " + InterfaceMode;
-        SessionGroup.Visibility = Visible(InterfaceMode == "Разработчик");
         BasesGrid.FontFamily = new FontFamily(p.FontName); BasesGrid.FontSize = Math.Clamp(p.FontSize, 10, 38); BasesGrid.RowHeight = Math.Max(p.RowHeight, p.FontSize + 6);
         HistoryGrid.FontFamily = BasesGrid.FontFamily; HistoryGrid.FontSize = BasesGrid.FontSize; HistoryGrid.RowHeight = BasesGrid.RowHeight;
         RowLaunchVisible = p.ShowLaunchButtonInRow; RowActionsColumn.Width = new DataGridLength(p.ShowLaunchButtonInRow ? 92 : 51);
@@ -150,7 +149,7 @@ public partial class MainWindow
         var editor = new BaseEditor(b, platforms, catalog.Groups.Select(g => g.Path).ToList(), catalog.Configurations, enableLegacy77: catalog.Settings.EnableLegacy77, examples: CreateParameterExamples()) { Owner = this };
         if (editor.ShowDialog() == true && Commit(() => catalog.Bases.Add(editor.Result))) BuildRows(b.Id);
     }
-    private void Grid_DragStart(object sender, MouseButtonEventArgs e) { dragStart = e.GetPosition(BasesGrid); dragEntry = CanEdit && !InButton(e.OriginalSource) ? (FindRow(e.OriginalSource)?.Item as ListRow)?.Entry : null; }
+    private void Grid_DragStart(object sender, MouseButtonEventArgs e) { dragStart = e.GetPosition(BasesGrid); dragEntry = CanEdit && !MultipleBases && Keyboard.Modifiers == ModifierKeys.None && !InButton(e.OriginalSource) ? (FindRow(e.OriginalSource)?.Item as ListRow)?.Entry : null; }
     private void Grid_DragMove(object sender, MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed || dragEntry == null) return;

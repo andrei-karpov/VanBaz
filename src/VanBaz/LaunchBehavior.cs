@@ -22,3 +22,52 @@ public static class LaunchBehavior
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr handle, int command);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr handle);
 }
+
+public sealed class LaunchBatch
+{
+    private readonly List<LaunchRecord> started = new();
+    private readonly List<string> errors = new();
+    public IReadOnlyList<LaunchRecord> Started => started;
+    public string Errors => string.Join(Environment.NewLine, errors);
+
+    // A favorite and the corresponding catalog row represent the same registration.
+    public static BaseEntry[] Selection(IEnumerable<BaseEntry?> entries) =>
+        entries.OfType<BaseEntry>().DistinctBy(b => b.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    public static async Task<LaunchBatch> RunAsync(BaseEntry[] entries, bool designer, Func<BaseEntry, Task<Process?>> start)
+    {
+        var result = new LaunchBatch();
+        foreach (var entry in entries)
+        {
+            try
+            {
+                using var process = await start(entry);
+                if (process == null) continue;
+                DateTime? startedAt = null;
+                try { startedAt = process.StartTime; }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                result.started.Add(new LaunchRecord
+                {
+                    BaseId = entry.Id, Name = entry.Name, Mode = designer ? "Конфигуратор" : "Предприятие",
+                    Time = DateTime.Now, ProcessId = process.Id, ProcessStarted = startedAt
+                });
+            }
+            catch (Exception ex) when (entries.Length > 1)
+            {
+                result.errors.Add(entry.Name + " — " + ex.Message);
+            }
+        }
+        return result;
+    }
+
+    public void Record(Catalog catalog)
+    {
+        foreach (var record in started)
+        {
+            var entry = catalog.Bases.FirstOrDefault(b => b.Id == record.BaseId);
+            if (entry != null) entry.LastLaunch = record.Time;
+            catalog.History.Insert(0, record);
+        }
+        catalog.History = catalog.History.Take(200).ToList();
+    }
+}

@@ -2,14 +2,14 @@
 
 ВанБаз ведёт список подключений к базам 1С, запускает Предприятие и Конфигуратор, помогает выбирать платформу, хранить параметры запуска и обслуживать клиентский кэш. Доступны версии для Windows x64 и Linux x64 (Ubuntu и Debian).
 
-[Скачать для Windows](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-win-x64-portable.zip){ .md-button .md-button--primary }
-[Скачать для Linux](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-linux-x64.tar.gz){ .md-button }
+[Скачать для Windows](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.2/VanBaz-0.24.2-win-x64-portable.zip){ .md-button .md-button--primary }
+[Скачать для Linux](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.2/VanBaz-0.24.2-linux-x64.tar.gz){ .md-button }
 
-Для скачивания доступна версия **0.24.1**. В [журнале изменений](https://github.com/andrei-karpov/VanBaz/blob/main/docs/CHANGELOG.md) описаны выпуски для обеих систем.
+Для скачивания доступна версия **0.24.2**. В [журнале изменений](https://github.com/andrei-karpov/VanBaz/blob/main/docs/CHANGELOG.md) описаны выпуски для обеих систем.
 
 В [руководстве Linux](linux.md) описаны установка, перенос каталога и работа в Ubuntu и Debian. Остальные разделы относятся к Windows.
 
-Версия **0.24.2** ещё не выпущена. В ней можно [запустить несколько баз одной командой](launch.md#multiple). При [сворачивании в трей](launch.md#tray) окно использует системную анимацию Windows, если она включена.
+Выберите базы с помощью **Ctrl** и [запустите их одной командой](launch.md#multiple). При [сворачивании в трей](launch.md#tray) окно использует системную анимацию Windows, если она включена.
 
 ## С чего начать
 

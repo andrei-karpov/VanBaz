@@ -21,13 +21,13 @@
 
 ### Ubuntu / Debian x64
 
-[Скачать ВанБаз 0.24.1 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-linux-x64.tar.gz) · [Установка и перенос данных](README-LINUX.md)
+[Скачать ВанБаз 0.24.2 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.2/VanBaz-0.24.2-linux-x64.tar.gz) · [Установка и перенос данных](README-LINUX.md)
 
 Нужен [.NET Runtime 10 для Linux x64](https://dotnet.microsoft.com/ru-ru/download/dotnet/10.0). Архив занимает около 9 МБ; среда .NET устанавливается отдельно. Клиент 1С также устанавливается отдельно.
 
 ### Windows x64
 
-[Скачать ВанБаз 0.24.1 для Windows x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.1/VanBaz-0.24.1-win-x64-portable.zip) · [Все релизы](https://github.com/andrei-karpov/VanBaz/releases)
+[Скачать ВанБаз 0.24.2 для Windows x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.2/VanBaz-0.24.2-win-x64-portable.zip) · [Все релизы](https://github.com/andrei-karpov/VanBaz/releases)
 
 Для запуска нужен **[.NET Desktop Runtime 8 для Windows x64](https://dotnet.microsoft.com/ru-ru/download/dotnet/8.0)**. На странице Microsoft выберите раздел «Среда выполнения рабочего стола .NET», затем установщик Windows x64. Если эта среда уже установлена, повторная установка не нужна.
 
@@ -38,8 +38,6 @@
 Если вы уже распаковали прежний архив со встроенным .NET, распакуйте компактную сборку в новую папку и перенесите туда свою папку `Data`. Так файлы старой среды выполнения не останутся рядом с программой. Если пользуетесь ярлыком, укажите в нём новый путь к `VanBaz.exe`.
 
 ## Что изменилось в 0.24.2
-
-Версия 0.24.2 ещё не выпущена. По ссылкам выше доступна 0.24.1.
 
 - **[Запуск нескольких баз](https://andrei-karpov.github.io/VanBaz/launch/#multiple)**. Удерживая Ctrl, щёлкните по нужным базам. Повторный щелчок с Ctrl снимает выделение. Нажмите Enter или F3 для запуска 1С:Предприятия. Для запуска Конфигуратора снимите выделение с веб-публикаций и нажмите F4. Для каждой базы ВанБаз использует её настройки.
 - **[Сворачивание в трей](https://andrei-karpov.github.io/VanBaz/launch/#tray)**. В Windows окно сворачивается с системной анимацией, если она включена. В Linux вид анимации зависит от рабочего стола.

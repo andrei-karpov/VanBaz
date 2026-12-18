@@ -20,7 +20,10 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, (string Date, string Size, long? Bytes, DateTime? Modified)> metadata = new();
     private bool ready;
     private bool scanning;
-    private BaseEntry? Selected => IsBaseView ? (BasesGrid.SelectedItem as ListRow)?.Entry : HistoryTab.IsChecked == true && HistoryGrid.SelectedItem is LaunchRecord r ? catalog.Bases.FirstOrDefault(b => b.Id == r.BaseId) : null;
+    private bool rebuildingSelection;
+    private BaseEntry[] selectedBases = Array.Empty<BaseEntry>();
+    private bool MultipleBases => IsBaseView && selectedBases.Length > 1;
+    private BaseEntry? Selected => IsBaseView ? (selectedBases.Length == 1 ? selectedBases[0] : null) : HistoryTab.IsChecked == true && HistoryGrid.SelectedItem is LaunchRecord r ? catalog.Bases.FirstOrDefault(b => b.Id == r.BaseId) : null;
 
     public MainWindow(CatalogStore store, Catalog catalog, StartupOptions? options = null, bool useOfficialLists = false)
         : this(store, catalog, false, options, useOfficialLists) { }
@@ -46,6 +49,9 @@ public partial class MainWindow : Window
     private void BuildRows(string? selectId = null)
     {
         if (!ready) return;
+        var keep = selectId == null && BasesGrid.SelectedItems.Count > 1
+            ? BasesGrid.SelectedItems.OfType<ListRow>().Where(r => r.Entry != null).Select(r => (r.Entry!.Id, r.Icon == "★")).ToHashSet()
+            : null;
         string? selectGroup = selectId == null && (BasesGrid.SelectedItem as ListRow) is { IsGroup: true } selectedGroup ? selectedGroup.GroupKey : null;
         selectId ??= (BasesGrid.SelectedItem as ListRow)?.Entry?.Id;
         var term = SearchBox.Text.Trim();
@@ -100,17 +106,25 @@ public partial class MainWindow : Window
                 Children("", 0);
             }
         }
-        BasesGrid.ItemsSource = rows;
         UpdateSortArrows();
         var selected = (selectId == null ? null : rows.FirstOrDefault(r => r.Entry?.Id == selectId)) ?? (selectGroup == null ? null : rows.FirstOrDefault(r => r.GroupKey == selectGroup)) ?? rows.FirstOrDefault(r => r.Entry != null);
-        BasesGrid.SelectedItem = selected;
+        rebuildingSelection = true;
+        try
+        {
+            BasesGrid.ItemsSource = rows;
+            if (keep != null)
+                foreach (var row in rows.Where(r => r.Entry != null && keep.Contains((r.Entry.Id, r.Icon == "★"))))
+                    BasesGrid.SelectedItems.Add(row);
+            if (BasesGrid.SelectedItems.Count == 0) BasesGrid.SelectedItem = selected;
+        }
+        finally { rebuildingSelection = false; }
         EmptyPanel.Visibility = catalog.Bases.All(b => LegacyTab.IsChecked == true ? b.Version != "7.7" : b.Version == "7.7") && IsBaseView && term.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         NoResults.Visibility = term.Length > 0 && filtered.Count == 0 && IsBaseView ? Visibility.Visible : Visibility.Collapsed;
         var historySelection = HistoryGrid.SelectedItem;
         HistoryGrid.ItemsSource = catalog.History.Where(h => term.Length == 0 || (h.Name + " " + h.Mode + " " + h.BaseId).Contains(term, StringComparison.CurrentCultureIgnoreCase)).OrderByDescending(h => h.Time).ToList();
         HistoryGrid.SelectedItem = historySelection;
         if (!IsBaseView) NoResults.Visibility = Visible(term.Length > 0 && HistoryGrid.Items.Count == 0);
-        StatusText.Text = IsBaseView ? $"Баз: {catalog.Bases.Count(b => LegacyTab.IsChecked == true ? b.Version == "7.7" : b.Version != "7.7")} · найдено: {filtered.Count}  |  Alt+Enter — свойства" : $"История: {HistoryGrid.Items.Count} · Enter — найти базу";
+        StatusText.Text = IsBaseView ? $"Баз: {catalog.Bases.Count(b => LegacyTab.IsChecked == true ? b.Version == "7.7" : b.Version != "7.7")} · найдено: {filtered.Count}  |  Ctrl+щелчок — выбрать несколько баз" : $"История: {HistoryGrid.Items.Count} · Enter — найти базу";
         UpdateSelection();
         RefreshTrayMenu();
     }
@@ -148,10 +162,18 @@ public partial class MainWindow : Window
     private static string FormatSize(long length) => length >= 1024L*1024*1024 ? (length / (1024d*1024*1024)).ToString("0.##") + " ГБ" : (length / (1024d*1024)).ToString("0.#") + " МБ";
     private void UpdateSelection()
     {
+        selectedBases = LaunchBatch.Selection(BasesGrid.SelectedItems.OfType<ListRow>().Select(r => r.Entry));
+        BasesGrid.SetValue(CellHighlightProperty, catalog.Settings.CellHighlight && BasesGrid.SelectedItems.Count <= 1);
         var b = Selected;
-        SelectedName.Text = b?.Name ?? "Выберите информационную базу";
-        SelectedNotes.Text = b == null ? "" : (b.Description + " " + b.Notes).Trim();
+        SelectedName.Text = MultipleBases ? $"Выбрано баз: {selectedBases.Length}" : b?.Name ?? "Выберите информационную базу";
+        SelectedNotes.Text = MultipleBases ? string.Join(", ", selectedBases.Select(x => x.Name)) : b == null ? "" : (b.Description + " " + b.Notes).Trim();
         SelectedConnection.Text = b?.ConnectionDisplay ?? "";
+        if (MultipleBases)
+        {
+            SelectedConnection.Text = "Enter или F3 — открыть все в 1С:Предприятии";
+            if (InterfaceMode != "Пользователь") SelectedConnection.Text += selectedBases.Any(x => x.Kind == "Web")
+                ? " · Для Конфигуратора снимите выделение с веб-баз" : " · F4 — в Конфигураторе";
+        }
         bool fileLink = b?.Kind == "File";
         ConnectionLink.Content = b?.ConnectionDisplay ?? "";
         ConnectionLink.Visibility = fileLink ? Visibility.Visible : Visibility.Collapsed;
@@ -159,9 +181,9 @@ public partial class MainWindow : Window
         ConnectionLink.IsEnabled = fileLink && !locked;
         ConnectionLink.ToolTip = "Открыть каталог (Shift+F12)\n" + b?.Location;
         if (b != null) lastSelectedBaseId = b.Id;
-        SelectedName.ToolTip = b?.Name; SelectedNotes.ToolTip = SelectedNotes.Text; SelectedConnection.ToolTip = b?.ConnectionDisplay;
+        SelectedName.ToolTip = b?.Name; SelectedNotes.ToolTip = SelectedNotes.Text; SelectedConnection.ToolTip = SelectedConnection.Text;
         UpdateActionStates();
-        PlatformStatus.Text = b == null ? "Платформ: " + platforms.Count : b.Version + " · " + b.Architecture;
+        PlatformStatus.Text = MultipleBases ? $"Выбрано: {selectedBases.Length}" : b == null ? "Платформ: " + platforms.Count : b.Version + " · " + b.Architecture;
         if (b != null && sessionBaseId != b.Id)
         {
             sessionBaseId = b.Id;
@@ -224,49 +246,33 @@ public partial class MainWindow : Window
     {
         if (locked || designer && !AllowTools()) return;
         if (operations.Count > 0) { MessageBox.Show("Дождитесь завершения операции с базой."); return; }
-        var b = Selected;
-        if (b == null || !catalog.Settings.EnableLegacy77 && (temporary ?? b).Version == "7.7") return;
-        if (!ConfirmRepeatedLaunch(b, designer)) return;
-        string launchKey = b.Id + ":" + designer;
+        var targets = IsBaseView ? selectedBases : Selected is { } single ? new[] { single } : Array.Empty<BaseEntry>();
+        if (targets.Length == 0 || isolatedSession || temporary != null && targets.Length > 1) return;
+        if (!catalog.Settings.EnableLegacy77 && targets.Any(b => (temporary ?? b).Version == "7.7")) return;
+        if (designer && targets.Any(b => b.Kind == "Web")) return;
+        string launchKey = string.Join(",", targets.Select(b => b.Id)) + ":" + designer;
         if (launchKey == lastLaunchKey && DateTime.UtcNow - lastLaunchClick < TimeSpan.FromMilliseconds(700)) return;
         lastLaunchKey = launchKey; lastLaunchClick = DateTime.UtcNow;
-        if (isolatedSession) return;
-        string op = "launch:" + b.Id; operations.Add(op);
+        string client = clientOverride ?? (targets.Length > 1 ? "Авто" : CurrentClient);
+        string op = "launch:" + launchKey;
+        operations.Add(op); UpdateActionStates();
         try
         {
-            var launch = (temporary ?? b).Copy();
-            if (clearLogin) { launch.EnterpriseLogin = launch.DesignerLogin = false; launch.EnterpriseSecret = launch.DesignerSecret = ""; launch.WindowsAuthentication = "Нет"; }
-            if (administrator) launch.RunAsAdmin = true;
-            string client = clientOverride ?? CurrentClient;
-            // A shortcut can arrive before asynchronous startup discovery finishes.
-            if (launch.Version != "7.7" && launch.Executable.Length == 0 && platformRefresh is { IsCompleted: false } search)
+            var batch = await LaunchBatch.RunAsync(targets, designer, b =>
+                StartClientAsync(b, designer, temporary, client, clearLogin, administrator));
+            int count = batch.Started.Count;
+            if (count > 0 && !Commit(() => batch.Record(catalog))) return;
+            if (targets.Length > 1)
             {
-                StatusText.Text = "Ожидание поиска платформ…";
-                try { await search.WaitAsync(TimeSpan.FromSeconds(10)); }
-                catch (TimeoutException) { throw new IOException("Поиск платформ ещё выполняется. Повторите запуск после его завершения или закрепите нужный EXE в свойствах базы."); }
+                StatusText.Text = $"Запущено баз: {count} из {targets.Length}";
+                if (batch.Errors.Length > 0) FormDialog.ShowText(this, "Не удалось запустить некоторые базы", batch.Errors);
             }
-            var available = platforms.ToList();
-            if (catalog.Settings.ConnectionMode == "/IBName" && launch.Version != "7.7")
+            else if (count > 0)
             {
-                if (catalog.Bases.Count(item => item.Name.Equals(launch.Name, StringComparison.OrdinalIgnoreCase)) != 1) throw new InvalidOperationException("В каталоге несколько баз с этим именем. Выберите /IBConnectionString или прямой путь в настройках запуска.");
-                var session = await Task.Run(() => OfficialListSession.Load()).WaitAsync(TimeSpan.FromSeconds(15)); session.ValidateLaunchName(launch);
+                NotifyClientStarted(targets[0], designer);
+                StatusText.Text = "Создан процесс " + batch.Started[0].ProcessId + " · " + targets[0].Name;
             }
-            if (!ChooseConnectionSpeed(launch)) return;
-            var starter = platformInventory.Starter;
-            string mode = catalog.Settings.ConnectionMode;
-            var plan = await Task.Run(() => LaunchService.Build(launch, designer, client, available, connectionMode: mode, starter: starter));
-            if (launch.Kind == "Server" && launch.CheckServerAgent)
-            {
-                AgentVersionResult check;
-                try { check = await Task.Run(() => ServerVersionProbe.Evaluate(launch, System.Diagnostics.FileVersionInfo.GetVersionInfo(plan.FileName).FileVersion ?? "", ServerServices.Read(), Environment.MachineName)).WaitAsync(TimeSpan.FromSeconds(10)); }
-                catch (Exception ex) { check = new(false, false, "Проверка агента не выполнена: " + ex.Message); }
-                if (!check.Compatible && MessageBox.Show(this, check.Message + "\n\nПродолжить запуск без подтверждения совместимости?", "Версия агента сервера", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            }
-            using var process = await Task.Run(() => LaunchService.Start(plan));
-            DateTime? processStarted = null; try { processStarted = process.StartTime; } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            Commit(() => { b.LastLaunch = DateTime.Now; catalog.History.Insert(0, new() { BaseId = b.Id, Name = b.Name, Mode = designer ? "Конфигуратор" : "Предприятие", Time = DateTime.Now, ProcessId = process.Id, ProcessStarted = processStarted }); catalog.History = catalog.History.Take(200).ToList(); });
-            NotifyClientStarted(b, designer);
-            StatusText.Text = "Создан процесс " + process.Id + " · " + b.Name;
+            if (count != targets.Length) return;
             switch (catalog.Settings.AfterLaunchAction.StartsWith("Закрыть ", StringComparison.Ordinal) ? "Закрыть ВанБаз" : catalog.Settings.AfterLaunchAction)
             {
                 case "Свернуть в панель задач": WindowState = WindowState.Minimized; break;
@@ -275,8 +281,42 @@ public partial class MainWindow : Window
             }
         }
         catch (Exception ex) { Error("Не удалось запустить 1С", ex); }
-        finally { operations.Remove(op); }
+        finally { operations.Remove(op); if (!exitRequested) UpdateActionStates(); }
     }
+
+    private async Task<Process?> StartClientAsync(BaseEntry b, bool designer, BaseEntry? temporary, string client, bool clearLogin, bool administrator)
+    {
+        if (!ConfirmRepeatedLaunch(b, designer)) return null;
+        var launch = (temporary ?? b).Copy();
+        if (clearLogin) { launch.EnterpriseLogin = launch.DesignerLogin = false; launch.EnterpriseSecret = launch.DesignerSecret = ""; launch.WindowsAuthentication = "Нет"; }
+        if (administrator) launch.RunAsAdmin = true;
+        // A shortcut can arrive before asynchronous startup discovery finishes.
+        if (launch.Version != "7.7" && launch.Executable.Length == 0 && platformRefresh is { IsCompleted: false } search)
+        {
+            StatusText.Text = "Ожидание поиска платформ…";
+            try { await search.WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (TimeoutException) { throw new IOException("Поиск платформ ещё выполняется. Повторите запуск после его завершения или закрепите нужный EXE в свойствах базы."); }
+        }
+        var available = platforms.ToList();
+        if (catalog.Settings.ConnectionMode == "/IBName" && launch.Version != "7.7")
+        {
+            if (catalog.Bases.Count(item => item.Name.Equals(launch.Name, StringComparison.OrdinalIgnoreCase)) != 1) throw new InvalidOperationException("В каталоге несколько баз с этим именем. Выберите /IBConnectionString или прямой путь в настройках запуска.");
+            var session = await Task.Run(() => OfficialListSession.Load()).WaitAsync(TimeSpan.FromSeconds(15)); session.ValidateLaunchName(launch);
+        }
+        if (!ChooseConnectionSpeed(launch)) return null;
+        var starter = platformInventory.Starter;
+        string mode = catalog.Settings.ConnectionMode;
+        var plan = await Task.Run(() => LaunchService.Build(launch, designer, client, available, connectionMode: mode, starter: starter));
+        if (launch.Kind == "Server" && launch.CheckServerAgent)
+        {
+            AgentVersionResult check;
+            try { check = await Task.Run(() => ServerVersionProbe.Evaluate(launch, System.Diagnostics.FileVersionInfo.GetVersionInfo(plan.FileName).FileVersion ?? "", ServerServices.Read(), Environment.MachineName)).WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (Exception ex) { check = new(false, false, "Проверка агента не выполнена: " + ex.Message); }
+            if (!check.Compatible && MessageBox.Show(this, check.Message + "\n\nПродолжить запуск без подтверждения совместимости?", "Версия агента сервера", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return null;
+        }
+        return await Task.Run(() => LaunchService.Start(plan));
+    }
+
     private void Add_Click(object sender, RoutedEventArgs e) => AddBase();
     private void Edit_Click(object sender, RoutedEventArgs e) { if (Selected is { } b) Edit(b); else RenameGroup_Click(sender, e); }
     private void Delete_Click(object sender, RoutedEventArgs e)
@@ -339,11 +379,30 @@ public partial class MainWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e) { exitRequested = true; Close(); }
     private void Search_Changed(object sender, TextChangedEventArgs e) => BuildRows();
     private void Filter_Changed(object sender, SelectionChangedEventArgs e) => BuildRows();
-    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (ready) UpdateSelection(); }
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ready || rebuildingSelection) return;
+        if (BasesGrid.SelectedItems.Count > 1)
+        {
+            rebuildingSelection = true;
+            try
+            {
+                foreach (var group in BasesGrid.SelectedItems.OfType<ListRow>().Where(r => r.IsGroup).ToArray())
+                    BasesGrid.SelectedItems.Remove(group);
+            }
+            finally { rebuildingSelection = false; }
+        }
+        UpdateSelection();
+    }
+    private void SelectOnly(ListRow? row)
+    {
+        if (BasesGrid.SelectedItems.Count > 1) BasesGrid.UnselectAll();
+        BasesGrid.SelectedItem = row;
+    }
     private void Grid_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (InButton(e.OriginalSource) || dragging || FindRow(e.OriginalSource) is not { Item: ListRow row }) return;
-        BasesGrid.SelectedItem = row;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || InButton(e.OriginalSource) || dragging || FindRow(e.OriginalSource) is not { Item: ListRow row }) return;
+        SelectOnly(row);
         if (row.IsGroup) ToggleSelectedGroup();
         else if (row.Entry is { } b) { if (b.DoubleClickAction == "Свойства") Edit(b); else if (b.DoubleClickAction == "Предприятие с параметрами") LaunchOptions(false); else Launch(b.DoubleClickAction == "Конфигуратор", clearLogin: b.DoubleClickAction == "Предприятие с аутентификацией"); }
         e.Handled = true;
@@ -357,7 +416,8 @@ public partial class MainWindow : Window
     private void Grid_RightClick(object sender, MouseButtonEventArgs e)
     {
         if (HeaderAt(e.OriginalSource) != null) return;
-        BasesGrid.SelectedItem = FindRow(e.OriginalSource)?.Item;
+        var row = FindRow(e.OriginalSource)?.Item as ListRow;
+        if (row == null || !BasesGrid.SelectedItems.Contains(row)) SelectOnly(row);
     }
     private void Tab_Changed(object sender, RoutedEventArgs e)
     {

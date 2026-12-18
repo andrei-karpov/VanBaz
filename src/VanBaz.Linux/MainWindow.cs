@@ -26,7 +26,7 @@ public sealed record CatalogRow(BaseEntry? Entry, string Group, string Name, str
 public sealed partial class MainWindow : Window
 {
     public DesktopState State { get; }
-    public DataGrid Bases { get; } = new() { Name = "Bases", IsReadOnly = true, AutoGenerateColumns = false, CanUserReorderColumns = true, CanUserResizeColumns = true, SelectionMode = DataGridSelectionMode.Single };
+    public DataGrid Bases { get; } = new() { Name = "Bases", IsReadOnly = true, AutoGenerateColumns = false, CanUserReorderColumns = true, CanUserResizeColumns = true, SelectionMode = DataGridSelectionMode.Extended };
     public TextBox Search { get; } = new() { Name = "Search", PlaceholderText = "Поиск баз · Ctrl+F", MinWidth = 250 };
     public ComboBox VersionFilter { get; } = new() { ItemsSource = new[] { "Все платформы", "8.1", "8.2", "8.3", "8.4", "8.5", "7.7" }, SelectedIndex = 0, MinWidth = 130 };
     private readonly ObservableCollection<CatalogRow> rows = new();
@@ -46,8 +46,10 @@ public sealed partial class MainWindow : Window
     private string? previousId;
     private Styles? themeStyles;
     private Preferences? listTheme;
-    public BaseEntry? Selected => (Bases.SelectedItem as CatalogRow)?.Entry;
-    public string SelectedGroup => (Bases.SelectedItem as CatalogRow)?.Group ?? "";
+    private BaseEntry[] selectedBases = Array.Empty<BaseEntry>();
+    private bool MultipleBases => selectedBases.Length > 1;
+    public BaseEntry? Selected => selectedBases.Length == 1 ? selectedBases[0] : null;
+    public string SelectedGroup => MultipleBases ? "" : (Bases.SelectedItem as CatalogRow)?.Group ?? "";
     public MainWindow(DesktopState state)
     {
         State = state; Title = "ВанБаз · Linux";
@@ -71,7 +73,7 @@ public sealed partial class MainWindow : Window
         Bases.Columns.Add(new DataGridTextColumn { Header = "Дата", Binding = new Binding(nameof(CatalogRow.Date)), Width = new DataGridLength(105) });
         Bases.Columns.Add(new DataGridTextColumn { Header = "Размер", Binding = new Binding(nameof(CatalogRow.Size)), Width = new DataGridLength(85) });
         Bases.Columns.Add(new DataGridTemplateColumn { Header = "", Width = new DataGridLength(38), CellTemplate = new FuncDataTemplate<CatalogRow>((row, _) => row.Entry == null ? new TextBlock() : TinyButton(row.Favorite, "Избранное", () => ToggleFavorite(row.Entry.Id))) });
-        Bases.Columns.Add(new DataGridTemplateColumn { Header = "", Width = new DataGridLength(38), CellTemplate = new FuncDataTemplate<CatalogRow>((row, _) => row.Entry == null ? new TextBlock() : TinyButton("▣", "Свойства базы", async () => { Bases.SelectedItem = row; await EditBase(); })) });
+        Bases.Columns.Add(new DataGridTemplateColumn { Header = "", Width = new DataGridLength(38), CellTemplate = new FuncDataTemplate<CatalogRow>((row, _) => row.Entry == null ? new TextBlock() : TinyButton("▣", "Свойства базы", async () => { SelectOnly(row); await EditBase(); })) });
         Bases.ItemsSource = rows; Bases.ContextMenu = CreateContextMenu(); SetupList();
         tabs.Items.Add(new TabItem { Header = "Информационные базы", Content = Bases });
         history.Columns.Add(new DataGridTextColumn { Header = "Время", Binding = new Binding(nameof(LaunchRecord.Time)), Width = new DataGridLength(160) });
@@ -98,19 +100,43 @@ public sealed partial class MainWindow : Window
         side.Children.Add(ActionButton("Выход", Exit, "Exit", "Завершить ВанБаз"));
         Search.TextChanged += (_, _) => Refresh(); VersionFilter.SelectionChanged += (_, _) => Refresh();
         Bases.SelectionChanged += (_, _) => { if (!refreshingRows) Selection(); };
-        Bases.DoubleTapped += async (_, e) => { if (e.Source is Control control && control.GetVisualAncestors().Prepend(control).OfType<Button>().Any()) return; e.Handled = true; await Run(() => (Bases.SelectedItem as CatalogRow)?.IsGroup == true ? ToggleGroup() : DoubleClick()); };
-        Bases.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(Bases).Properties.IsRightButtonPressed && e.Source is Control control) { var row = control.GetVisualAncestors().OfType<DataGridRow>().FirstOrDefault(); if (row != null) Bases.SelectedItem = row.DataContext; } }, RoutingStrategies.Tunnel);
+        Bases.DoubleTapped += async (_, e) => { if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) return; if (e.Source is Control control && control.GetVisualAncestors().Prepend(control).OfType<Button>().Any()) return; e.Handled = true; await Run(() => (Bases.SelectedItem as CatalogRow)?.IsGroup == true ? ToggleGroup() : DoubleClick()); };
+        Bases.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(Bases).Properties.IsRightButtonPressed && e.Source is Control control) { var row = control.GetVisualAncestors().OfType<DataGridRow>().FirstOrDefault(); if (row?.DataContext is CatalogRow target && !Bases.SelectedItems.Contains(target)) SelectOnly(target); } }, RoutingStrategies.Tunnel);
+        Bases.AddHandler(KeyDownEvent, async (_, e) =>
+        {
+            if (e.Key == Key.Enter && (e.KeyModifiers == KeyModifiers.None || MultipleBases && e.KeyModifiers == KeyModifiers.Control)
+                && e.Source is Control source && !source.GetVisualAncestors().Prepend(source).OfType<Button>().Any())
+            {
+                e.Handled = true;
+                if (buttons["Enterprise"].IsEnabled) await Run(() => Launch(false));
+                else if (Bases.SelectedItem is CatalogRow { IsGroup: true }) await Run(ToggleGroup);
+            }
+        }, RoutingStrategies.Tunnel);
         KeyDown += async (_, e) => await KeyPressed(e);
         AddHandler(PointerWheelChangedEvent, (_, e) => { if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) { _ = Run(() => { State.Change(c => c.Settings.FontSize = Math.Clamp(c.Settings.FontSize + e.Delta.Y, 10, 28)); ApplyTheme(); return Task.CompletedTask; }); e.Handled = true; } }, RoutingStrategies.Tunnel);
         Closing += (_, e) =>
         {
             if (busy && !exiting) { e.Cancel = true; status.Text = "Дождитесь завершения операции."; return; }
-            if (!exiting && State.Catalog.Settings.CloseToTray && TrayConfirmed) { e.Cancel = true; Hide(); return; }
+            if (!exiting && State.Catalog.Settings.CloseToTray && TrayConfirmed) { e.Cancel = true; HideToTray(); return; }
             if (!exiting) { e.Cancel = true; _ = Exit(); return; }
             exiting = true;
-            try { State.Change(c => { c.Settings.Width = Width; c.Settings.Height = Height; c.Settings.SelectedId = Selected?.Id ?? ""; SaveColumns(c.Settings); }); } catch { }
+            try { State.Change(c => { c.Settings.Width = Width; c.Settings.Height = Height; c.Settings.SelectedId = selectedBases.FirstOrDefault()?.Id ?? ""; SaveColumns(c.Settings); }); } catch { }
         };
         Closed += (_, _) => { exiting = true; channel?.Dispose(); backgroundUpdates.Cancel(); metadataCancellation.Cancel(); State.Dispose(); };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != WindowStateProperty) return;
+            if (WindowState == WindowState.Minimized)
+            {
+                sawMinimize = true;
+                if (State.Catalog.Settings.MinimizeToTray && TrayConfirmed) HideToTray();
+            }
+            else if (!hidingToTray || sawMinimize)
+            {
+                restoreState = WindowState;
+                CancelTrayHide();
+            }
+        };
         Opened += async (_, _) =>
         {
             if (initialized) return; initialized = true;
@@ -160,7 +186,15 @@ public sealed partial class MainWindow : Window
             Sub("Обслуживание", Item("Создать пустую базу / из CF…", CreateBase, true), Item("Тестирование базы…", CheckBase, true), Item("Проверка файла chdbfl…", CheckFile, true), Item("Установить CFU / CF…", InstallConfiguration, true), Item("Проверить релиз · F9", CheckRelease)),
             Item("Назначить версию…", AssignVersion, true), Item("Создать ярлык базы…", BaseShortcut, true), Item("Копировать строку подключения", CopyConnection)
         }};
-        context.Opening += (_, _) => UpdateStates(); return context;
+        var items = context.ItemsSource!.Cast<object>().ToArray();
+        context.Opening += (_, _) =>
+        {
+            context.ItemsSource = MultipleBases ? items.Take(2).ToArray() : items;
+            UpdateStates();
+            ((MenuItem)items[0]).IsEnabled = buttons["Enterprise"].IsEnabled;
+            ((MenuItem)items[1]).IsEnabled = buttons["Designer"].IsEnabled;
+        };
+        return context;
     }
     public async Task Run(Func<Task> action)
     {
@@ -180,6 +214,12 @@ public sealed partial class MainWindow : Window
         buttons["Designer"].IsEnabled = buttons["DesignerOptions"].IsEnabled = !busy && State.CanEdit && selected && Selected?.Kind != "Web" && Selected?.Version != "7.7";
         buttons["Properties"].IsEnabled = buttons["PropertiesSide"].IsEnabled = !busy && State.CanEdit && selected;
         buttons["Enterprise"].IsEnabled = !busy && selected && Selected?.Version != "7.7";
+        if (MultipleBases)
+        {
+            buttons["Profiles"].IsEnabled = false;
+            buttons["Enterprise"].IsEnabled = !busy && selectedBases.All(b => b.Version != "7.7");
+            buttons["Designer"].IsEnabled = buttons["Enterprise"].IsEnabled && State.CanEdit && selectedBases.All(b => b.Kind != "Web");
+        }
         buttons["Browser"].IsEnabled = !busy && Selected?.Kind == "Web";
         buttons["OpenFolder"].IsEnabled = !busy && Selected?.Kind == "File";
         sessionClient.IsEnabled = !busy && selected; sessionClient.IsVisible = State.Mode == "Разработчик";
@@ -187,6 +227,7 @@ public sealed partial class MainWindow : Window
     }
     public void Refresh(string? selectId = null)
     {
+        var keep = selectId == null && MultipleBases ? selectedBases.Select(b => b.Id).ToHashSet() : null;
         string? selected = selectId ?? Selected?.Id ?? State.Catalog.Settings.SelectedId;
         string filter = Search.Text?.Trim() ?? "", version = VersionFilter.SelectedItem as string ?? "Все платформы";
         var entries = State.Catalog.Bases.Where(b => (State.Catalog.Settings.EnableLegacy77 || b.Version != "7.7") && (!favoritesOnly || b.Favorite) && (version == "Все платформы" || b.Version == version || b.Version.StartsWith(version + ".", StringComparison.Ordinal)) && (filter.Length == 0 || string.Join(" ", b.Name, b.Id, b.Group, b.Location, b.Notes, b.Description).Contains(filter, StringComparison.OrdinalIgnoreCase))).ToList();
@@ -207,7 +248,11 @@ public sealed partial class MainWindow : Window
                 rows.Add(new(entry, group, new string(' ', level * 3) + (entry.Kind == "Server" ? "▤  " : entry.Kind == "Web" ? "↗  " : "▣  ") + entry.Name, entry.Version.Length == 0 ? "Авто" : entry.Version, meta.Date?.ToString("dd.MM.yy") ?? "", meta.Size is long bytes ? (bytes / 1048576d).ToString("N1") + " МБ" : "") { Foreground = RowBrush(entry, group) });
             }
         }
-        Add("", 0); Bases.SelectedItem = rows.FirstOrDefault(r => r.Entry?.Id == selected); refreshingRows = false;
+        Add("", 0);
+        if (keep != null)
+            foreach (var row in rows.Where(r => r.Entry != null && keep.Contains(r.Entry.Id))) Bases.SelectedItems.Add(row);
+        if (Bases.SelectedItems.Count == 0) Bases.SelectedItem = rows.FirstOrDefault(r => r.Entry?.Id == selected);
+        refreshingRows = false;
         history.ItemsSource = State.Catalog.History.OrderByDescending(h => h.Time).ToArray();
         Bases.RowHeight = Math.Clamp(State.Catalog.Settings.RowHeight, 22, 56); Bases.FontSize = State.Catalog.Settings.FontSize;
         Bases.Columns[1].IsVisible = State.Catalog.Settings.ShowPlatform; Bases.Columns[2].IsVisible = State.Catalog.Settings.ShowDate; Bases.Columns[3].IsVisible = State.Catalog.Settings.ShowSize;
@@ -215,10 +260,39 @@ public sealed partial class MainWindow : Window
     }
     private static IEnumerable<string> Parents(string path) { var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries); for (int i = 1; i <= parts.Length; i++) yield return string.Join('/', parts.Take(i)); }
     private static string ParentGroup(string path) => path.Contains('/') ? path[..path.LastIndexOf('/')] : "";
+    private void SelectOnly(CatalogRow row)
+    {
+        if (Bases.SelectedItems.Count > 1) Bases.SelectedItems.Clear();
+        Bases.SelectedItem = row;
+    }
     private void Selection()
     {
+        if (Bases.SelectedItems.Count > 1)
+        {
+            refreshingRows = true;
+            try
+            {
+                foreach (var group in Bases.SelectedItems.OfType<CatalogRow>().Where(r => r.IsGroup).ToArray())
+                    Bases.SelectedItems.Remove(group);
+            }
+            finally { refreshingRows = false; }
+        }
+        selectedBases = LaunchBatch.Selection(Bases.SelectedItems.OfType<CatalogRow>().Select(r => r.Entry));
         var entry = Selected; connection.Text = entry?.ConnectionDisplay ?? "";
         details.Text = entry == null ? SelectedGroup : entry.Name + " · " + entry.Group + "\n" + entry.Description + (entry.Notes.Length > 0 ? "\n" + entry.Notes : "");
+        if (MultipleBases)
+        {
+            connection.Text = $"Выбрано баз: {selectedBases.Length} · ";
+            if (selectedBases.Any(b => b.Version == "7.7")) connection.Text += "Для запуска снимите выделение с баз 7.7.";
+            else
+            {
+                connection.Text += "Enter или F3 — открыть все в 1С:Предприятии";
+                if (State.CanEdit) connection.Text += selectedBases.Any(b => b.Kind == "Web")
+                    ? " · Для Конфигуратора снимите выделение с веб-баз" : " · F4 — в Конфигураторе";
+            }
+            details.Text = string.Join(", ", selectedBases.Select(b => b.Name));
+        }
+        details.MaxLines = MultipleBases ? 2 : 0;
         if (entry?.Id != previousId) { sessionClient.SelectedIndex = 0; previousId = entry?.Id; } UpdateStates();
     }
     private Task ToggleGroup()
@@ -230,6 +304,7 @@ public sealed partial class MainWindow : Window
     private Task ToggleFavorite(string id) { State.Change(c => { var b = c.Bases.Single(b => b.Id == id); b.Favorite = !b.Favorite; }); Refresh(id); return Task.CompletedTask; }
     private async Task DoubleClick()
     {
+        if (MultipleBases) { await Launch(false); return; }
         var b = RequireBase(); string action = b.DoubleClickAction;
         if (action == "Свойства") await EditBase(); else if (action.Contains("параметр", StringComparison.OrdinalIgnoreCase)) await LaunchParameters(false); else await Launch(action.Contains("Конфигуратор"));
     }
@@ -242,15 +317,64 @@ public sealed partial class MainWindow : Window
         if (busy) return;
         bool control = e.KeyModifiers.HasFlag(KeyModifiers.Control), shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (e.Key == Key.F && control) { Search.Focus(); Search.SelectAll(); e.Handled = true; return; }
-        if (e.Key == Key.Escape) { if (!string.IsNullOrEmpty(Search.Text)) Search.Text = ""; else if (VersionFilter.SelectedIndex != 0) VersionFilter.SelectedIndex = 0; else if (State.Catalog.Settings.EscapeToTray && TrayConfirmed) Hide(); e.Handled = true; return; }
+        if (e.Key == Key.Escape) { if (!string.IsNullOrEmpty(Search.Text)) Search.Text = ""; else if (VersionFilter.SelectedIndex != 0) VersionFilter.SelectedIndex = 0; else if (State.Catalog.Settings.EscapeToTray && TrayConfirmed) HideToTray(); e.Handled = true; return; }
         bool textInput = e.Source is TextBox || e.Source is Avalonia.Controls.Presenters.TextPresenter;
         if (textInput && e.Key is not (Key.F1 or Key.F3 or Key.F4 or Key.F5 or Key.F6 or Key.F9 or Key.F11 or Key.F12)) return;
+        if (MultipleBases && (e.Key is Key.Delete or Key.F2 or Key.F8 or Key.F9 ||
+            e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.Key is Key.Up or Key.Down or Key.Enter ||
+            e.Key == Key.F4 && !buttons["Designer"].IsEnabled || e.Key == Key.F3 && !buttons["Enterprise"].IsEnabled))
+        { e.Handled = true; return; }
         Func<Task>? action = e.Key switch {
-            Key.F1 => Help, Key.F2 => Rename, Key.F3 => () => control ? LaunchParameters(false) : Launch(false), Key.F4 => () => control ? LaunchParameters(true) : Launch(true), Key.F5 => RefreshSources, Key.F6 => Settings, Key.F8 => () => Selected != null ? ToggleFavorite(Selected.Id) : Task.CompletedTask, Key.F9 => CheckRelease, Key.F11 => () => ExpandGroups(false), Key.F12 => () => ExpandGroups(true), Key.Up when e.KeyModifiers.HasFlag(KeyModifiers.Alt) => () => MoveRow(-1), Key.Down when e.KeyModifiers.HasFlag(KeyModifiers.Alt) => () => MoveRow(1),
+            Key.F1 => Help, Key.F2 => Rename, Key.F3 => () => control && !MultipleBases ? LaunchParameters(false) : Launch(false), Key.F4 => () => control && !MultipleBases ? LaunchParameters(true) : Launch(true), Key.F5 => RefreshSources, Key.F6 => Settings, Key.F8 => () => Selected != null ? ToggleFavorite(Selected.Id) : Task.CompletedTask, Key.F9 => CheckRelease, Key.F11 => () => ExpandGroups(false), Key.F12 => () => ExpandGroups(true), Key.Up when e.KeyModifiers.HasFlag(KeyModifiers.Alt) => () => MoveRow(-1), Key.Down when e.KeyModifiers.HasFlag(KeyModifiers.Alt) => () => MoveRow(1),
             Key.Insert => control ? AddGroup : shift ? Duplicate : AddBase, Key.Delete => Delete, Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Alt) => EditBase, Key.Enter => () => tabs.SelectedIndex == 1 ? Task.Run(() => Dispatcher.UIThread.Post(SelectHistory)) : (Bases.SelectedItem as CatalogRow)?.IsGroup == true ? ToggleGroup() : Launch(false), Key.L when control => Snapshots, Key.J when control => () => { favoritesOnly = !favoritesOnly; Refresh(); return Task.CompletedTask; }, _ => null };
         if (action != null) { e.Handled = true; await Run(action); }
     }
-    private Task ShowWindow() { if (exiting) return Task.CompletedTask; Show(); WindowState = WindowState.Normal; Activate(); OwnedWindows.LastOrDefault(w => w.IsVisible)?.Activate(); return Task.CompletedTask; }
+    private int trayVersion;
+    private WindowState restoreState = WindowState.Normal;
+    private bool hidingToTray, sawMinimize;
+    private void CancelTrayHide()
+    {
+        ++trayVersion;
+        hidingToTray = sawMinimize = false;
+        Opacity = 1;
+    }
+    private async void HideToTray()
+    {
+        if (hidingToTray || !IsVisible || exiting) return;
+        hidingToTray = true;
+        sawMinimize = WindowState == WindowState.Minimized;
+        int version = ++trayVersion;
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!exiting && version == trayVersion) WindowState = WindowState.Minimized;
+            }, DispatcherPriority.Background);
+            await Task.Delay(80);
+            if (sawMinimize) await Task.Delay(160);
+            else
+            {
+                // Some X11 window managers leave the state at Normal after a minimize request.
+                for (int step = 1; step <= 10; step++)
+                {
+                    if (exiting || version != trayVersion) return;
+                    if (!sawMinimize) Opacity = 1 - step / 10d;
+                    await Task.Delay(16);
+                }
+            }
+            if (!exiting && version == trayVersion && TrayConfirmed) Hide();
+        }
+        finally { if (version == trayVersion) CancelTrayHide(); }
+    }
+    private Task ShowWindow()
+    {
+        if (exiting) return Task.CompletedTask;
+        CancelTrayHide();
+        var state = restoreState;
+        Show(); WindowState = state; Activate(); UpdateStates();
+        OwnedWindows.LastOrDefault(w => w.IsVisible)?.Activate();
+        return Task.CompletedTask;
+    }
     private async Task Exit()
     {
         if (exiting) return; exiting = true;
@@ -274,5 +398,5 @@ public sealed partial class MainWindow : Window
     private Task OpenBaseFolder() { var b = RequireBase(); if (b.Kind != "File") throw new InvalidOperationException("Выберите файловую базу."); return Open(b.Location); }
     private Task OpenWeb() { var b = RequireBase(); if (b.Kind != "Web" || !Uri.TryCreate(b.Location, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")) throw new InvalidOperationException("Выберите веб-публикацию HTTP/HTTPS."); return Open(u.AbsoluteUri); }
     private async Task CopyConnection() { var b = RequireBase(); if (Clipboard == null) throw new InvalidOperationException("Буфер обмена недоступен."); await Clipboard.SetTextAsync(b.ConnectionDisplay); }
-    private Task Help() => Dialog.Info(this, "Клавиши ВанБаз", "F3 / F4 — Предприятие / Конфигуратор\nCtrl+F3 / Ctrl+F4 — параметры на один запуск\nAlt+Enter — свойства\nInsert / Ctrl+Insert — база / группа\nShift+Insert — дублирование\nF2 — переименование\nDelete — удаление регистрации\nCtrl+F — поиск\nF5 — перечитать список\nF6 — настройки\nF8 — избранное\nCtrl+J — отбор избранного\nCtrl+L — снимки\nF9 — проверить релиз\nCtrl+колесо — размер шрифта\n\nКлиент 1С и внешние инструменты устанавливаются отдельно. Трей зависит от поддержки StatusNotifierItem/AppIndicator в окружении Linux.");
+    private Task Help() => Dialog.Info(this, "Клавиши ВанБаз", "Ctrl+щелчок — добавить базу к выделению или снять выделение\nEnter или F3 — открыть выбранные базы в 1С:Предприятии\nF4 — открыть в Конфигураторе, если среди выбранных баз нет веб-баз\nCtrl+F3 / Ctrl+F4 — параметры на один запуск для одной базы\nAlt+Enter — свойства\nInsert / Ctrl+Insert — база / группа\nShift+Insert — дублирование\nF2 — переименование\nDelete — удаление регистрации\nCtrl+F — поиск\nF5 — перечитать список\nF6 — настройки\nF8 — избранное\nCtrl+J — отбор избранного\nCtrl+L — снимки\nF9 — проверить релиз\nCtrl+колесо — размер шрифта\n\nКлиент 1С и внешние инструменты устанавливаются отдельно. Трей зависит от поддержки StatusNotifierItem/AppIndicator в окружении Linux.");
 }

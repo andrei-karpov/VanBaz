@@ -1,28 +1,45 @@
 using System.Windows;
-using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace VanBaz;
 public partial class MainWindow
 {
     private int trayAnimationVersion;
-    private bool CanAnimateTray => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast && !System.Windows.Forms.SystemInformation.TerminalServerSession;
-    private void CancelTrayAnimation()
+    private void CancelTrayAnimation() => trayAnimationVersion++;
+
+    private void WindowStateChanged(object? sender, EventArgs e)
     {
-        trayAnimationVersion++; BeginAnimation(OpacityProperty, null); Opacity = 1;
+        if (WindowState == WindowState.Minimized)
+        {
+            if (catalog.Settings.MinimizeToTray) HideToTray();
+            return;
+        }
+        lastWindowState = WindowState;
+        // The user can restore from the taskbar before the delayed Hide runs.
+        if (inTray && IsVisible && !applyingPlacement)
+        {
+            CancelTrayAnimation();
+            inTray = false;
+        }
     }
-    private void HideToTray()
+
+    private async void HideToTray()
     {
         if (tray == null || inTray) return;
         CaptureNormalPlacement();
         trayWindowState = WindowState == WindowState.Minimized ? lastWindowState : WindowState;
         trayBounds = appliedBounds; trayDisplays = DisplayAreas();
-        inTray = true; tray.Visible = true; CancelTrayAnimation();
-        if (!CanAnimateTray || WindowState == WindowState.Minimized || !IsVisible) { Hide(); return; }
-        int version = trayAnimationVersion;
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-        fade.Completed += (_, _) => { if (version != trayAnimationVersion || !inTray) return; Hide(); CancelTrayAnimation(); };
-        BeginAnimation(OpacityProperty, fade);
+        inTray = true; tray.Visible = true;
+        int version = ++trayAnimationVersion;
+
+        // Leave Closing first. Windows needs a visible taskbar button until the minimize animation ends.
+        await Dispatcher.Yield(DispatcherPriority.Normal);
+        if (version != trayAnimationVersion || !inTray || !IsVisible) return;
+        if (WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
+        if (SystemParameters.MinimizeAnimation) await Task.Delay(220);
+        if (version == trayAnimationVersion && inTray && WindowState == WindowState.Minimized) Hide();
     }
+
     private void ShowFromTray()
     {
         trayPanel?.Close();
