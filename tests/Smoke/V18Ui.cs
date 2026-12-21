@@ -92,7 +92,7 @@ internal static class V18Ui
             window.Left=80;window.Top=60;window.Width=760;window.Height=550;Pump();
             var bounds=(PixelBounds)Call(window,"CurrentPixelBounds")!;
             for(int i=0;i<3;i++)
-            {Call(window,"HideToTray");WaitHidden(window);Check(!window.IsVisible,"fade hides actual window");Call(window,"ShowFromTray");Pump();Check(window.WindowState==WindowState.Normal && Equals(Call(window,"CurrentPixelBounds"),bounds),"normal rectangle restored exactly, cycle "+i);}
+            {Call(window,"HideToTray");WaitHidden(window);Check(!window.IsVisible,"fade hides actual window");Call(window,"ShowFromTray");Pump();Check(window.WindowState==WindowState.Normal && Equals(Call(window,"CurrentPixelBounds"),bounds),$"normal rectangle restored exactly, cycle {i}, expected {bounds}, got {Call(window, "CurrentPixelBounds")}, state {window.WindowState}");}
             Call(window,"HideToTray");Call(window,"ShowFromTray");Pump(350);Check(window.IsVisible && window.Opacity==1,"rapid restore cancels pending fade");
             window.WindowState=WindowState.Maximized;Pump();
             Call(window,"HideToTray");Pump();Call(window,"ShowFromTray");Pump();Check(window.WindowState==WindowState.Maximized,"maximized state restored from tray");

@@ -41,7 +41,7 @@ public sealed partial class MainWindow
     }
     private async Task CheckUpdateAtStartup()
     {
-        var p = State.Catalog.Copy().Settings; string url = p.SourceSettings.GetValueOrDefault("Linux.UpdateFeed", ""); if (url.Length == 0 || p.SourceSettings.GetValueOrDefault("Linux.CheckUpdates") != "1") return;
+        var p = State.Catalog.Settings.Copy(); string url = p.SourceSettings.GetValueOrDefault("Linux.UpdateFeed", ""); if (url.Length == 0 || p.SourceSettings.GetValueOrDefault("Linux.CheckUpdates") != "1") return;
         try
         {
             var update = await LinuxUpdateFeed.Fetch(url, p, backgroundUpdates.Token); var current = Assembly.GetExecutingAssembly().GetName().Version!;

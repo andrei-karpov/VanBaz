@@ -118,18 +118,24 @@ public partial class MainWindow
     private void UpdateActionStates()
     {
         if (!ready) return;
-        EditingAvailable = CanEdit; InteractionAvailable = !locked && operations.Count == 0;
+        if (EditingAvailable != CanEdit) EditingAvailable = CanEdit;
+        bool idle = !locked && operations.Count == 0;
+        if (InteractionAvailable != idle) InteractionAvailable = idle;
         foreach (var (control, key, hint) in actionControls)
         {
-            bool enabled = Enabled(key); control.IsEnabled = enabled;
+            bool enabled = Enabled(key);
+            if (control.ReadLocalValue(IsEnabledProperty) is not bool previous || previous != enabled)
+                control.IsEnabled = enabled;
             string reason = operations.Count > 0 ? "Дождитесь завершения текущей операции." : locked ? "Программа заблокирована." :
                 key == "refresh" && scanning ? "Обновление уже выполняется." : !CanEdit && key is "edit" or "v8" or "file" or "lock" or "properties" or "delete" or "command" or "designer" ? "Недоступно в режиме «Пользователь»." :
                 key == "command" ? "Выберите команду." : key == "v8" || key == "file" || key == "lock" ? "Выберите подходящую базу 1С 8.x." : "Выберите подходящую запись в текущем разделе.";
-            if (MultipleBases && key == "row") control.ToolTip = "Действия с выбранными базами";
+            string tooltip;
+            if (MultipleBases && key == "row") tooltip = "Действия с выбранными базами";
             else if (MultipleBases && key is "launch" or "designer")
-                control.ToolTip = enabled ? $"Запустить выбранные базы ({selectedBases.Length}) · " + (key == "launch" ? "F3" : "F4")
+                tooltip = enabled ? $"Запустить выбранные базы ({selectedBases.Length}) · " + (key == "launch" ? "F3" : "F4")
                     : key == "designer" && selectedBases.Any(b => b.Kind == "Web") ? "Для запуска Конфигуратора снимите выделение с веб-баз." : reason;
-            else control.ToolTip = enabled ? hint : hint + "\n" + reason;
+            else tooltip = enabled ? hint : hint + "\n" + reason;
+            if (control.ToolTip as string != tooltip) control.ToolTip = tooltip;
         }
         BaseToolbar.Visibility = TreeToolbar.Visibility = Visible(IsBaseView); HistoryToolbar.Visibility = Visible(HistoryTab.IsChecked == true);
         VersionFilter.Visibility = Visible(BasesTab.IsChecked == true);
@@ -403,7 +409,7 @@ public partial class MainWindow
     }
     private void RelocatePaths_Click(object sender, RoutedEventArgs e)
         => ShowRelocation();
-    private void Help_Click(object sender, RoutedEventArgs e) => FormDialog.ShowText(this, "Клавиши и действия", "Ctrl+щелчок — добавить базу к выделению или снять выделение\nEnter или F3 — открыть выбранные базы в 1С:Предприятии\nF4 — открыть в Конфигураторе, если среди выбранных баз нет веб-баз\nCtrl+F3 / Ctrl+F4 — параметры на один запуск для одной базы\nShift+F3 / Shift+F4 — запросить вход в 1С\nF5 — обновить сведения\nF6 — настройки\nF8 — избранное\nF9 / Alt+F9 — релиз базы / актуальные релизы\nF11 / F12 — свернуть / развернуть группы\nCtrl+F — поиск, Escape — очистить поиск\nInsert / Ctrl+Insert — база / группа\nAlt+Enter — свойства выбранного элемента\nCtrl+L — снимки каталога\nCtrl+B — закладки\nF1 / Alt+F1 — справка\nAlt+F11 — системное меню\nCtrl+M / Alt+M — следующий монитор\n\nЩелчок по группе выделяет её. Стрелка слева и двойной щелчок сворачивают группу. Щёлкните правой кнопкой по выделенной строке, чтобы открыть меню для всех выбранных баз. В истории Enter находит базу в списке.");
+    private void Help_Click(object sender, RoutedEventArgs e) => FormDialog.ShowText(this, "Клавиши и действия", "Ctrl+щелчок — добавить базу к выделению или снять выделение\nEnter или F3 — открыть выбранные базы в 1С:Предприятии\nF4 — открыть в Конфигураторе, если среди выбранных баз нет веб-баз\nCtrl+F3 / Ctrl+F4 — параметры на один запуск для одной базы\nShift+F3 / Shift+F4 — запросить вход в 1С\nF5 — обновить сведения\nF6 — настройки\nF8 — избранное\nF9 / Alt+F9 — релиз базы / актуальные релизы\nF11 / F12 — свернуть / развернуть группы\nCtrl+F — поиск, Escape — очистить поиск\nВ F6 → Общие сворачивание в трей, крестик, Escape и действие после запуска базы настраиваются отдельно. Один щелчок по значку в трее возвращает окно.\nInsert / Ctrl+Insert — база / группа\nAlt+Enter — свойства выбранного элемента\nCtrl+L — снимки каталога\nCtrl+B — закладки\nF1 / Alt+F1 — справка\nAlt+F11 — системное меню\nCtrl+M / Alt+M — следующий монитор\n\nЩелчок по группе выделяет её. Стрелка слева и двойной щелчок сворачивают группу. Щёлкните правой кнопкой по выделенной строке, чтобы открыть меню для всех выбранных баз. В истории Enter находит базу в списке.");
 }
 
 internal sealed class OperationSet

@@ -34,8 +34,7 @@ public partial class MainWindow
         BasesGrid.HeadersVisibility = p.ShowColumnHeaders ? DataGridHeadersVisibility.Column : DataGridHeadersVisibility.None;
         ToolTipService.SetIsEnabled(BasesGrid, p.ListTooltips);
         BasesGrid.SetValue(ListTooltipsProperty, p.ListTooltips); BasesGrid.SetValue(CellHighlightProperty, p.CellHighlight);
-        ThemeService.Apply(p); RefreshThemeMenu(); BuildRows();
-        UpdateSelection();
+        ThemeService.Apply(p); RefreshThemeMenu(); BuildRows(window && !IsLoaded ? p.SelectedId : null);
         if (!platformInventory.Matches(p)) _ = RefreshPlatformsAsync();
         if (HistoryTab.IsChecked == true && !p.ShowHistory) BasesTab.IsChecked = true;
         if (window)

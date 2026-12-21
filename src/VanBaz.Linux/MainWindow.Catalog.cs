@@ -5,51 +5,101 @@ namespace VanBaz.Desktop;
 
 public sealed partial class MainWindow
 {
-    public async Task EditBase()
+    public Task EditBase() => EditBase(false);
+    private async Task EditBase(bool connectionPage)
     {
-        RequireEdit(); var source = RequireBase(); var copy = await EditEntry(source.Copy()); if (copy == null) return;
+        RequireEdit(); var source = RequireBase(); var copy = await EditEntry(source.Copy(), connectionPage: connectionPage); if (copy == null) return;
         State.Change(c => c.Bases[c.Bases.FindIndex(b => b.Id == source.Id)] = copy); Refresh(copy.Id);
     }
-    private async Task<BaseEntry?> EditEntry(BaseEntry entry, string title = "Свойства базы", bool oneTime = false, Window? owner = null)
+    private async Task<BaseEntry?> EditEntry(BaseEntry entry, string title = "Свойства информационной базы", bool oneTime = false, Window? owner = null, bool connectionPage = false)
     {
-        var f = new Dialog(title + " · " + entry.Name, 810, 760); bool common = State.IsCommon(entry) && !oneTime;
-        f.Section("Подключение"); f.Text("name", "Наименование", entry.Name).IsReadOnly = common;
-        f.Choice("kind", "Тип", entry.Kind, new[] { "File", "Server", "Web" }).IsEnabled = !common;
-        f.PathField("location", "Каталог / сервер/база / URL", entry.Location, folder: entry.Kind == "File").IsReadOnly = common;
+        var f = new Dialog(title, 690, 540);
+        bool common = State.IsCommon(entry) && !oneTime;
+        f.TopText("name", "Наименование", entry.Name).IsReadOnly = common;
+        f.Section("1. Сведения");
+        f.Text("description", "Комментарий", entry.Description);
+        f.Text("notes", "Примечание", entry.Notes, true);
+        f.Text("cfgversion", "Релиз конфигурации", entry.ConfigurationVersion);
+        f.Text("cfgname", "Имя конфигурации", entry.ConfigurationName);
+        f.Text("updurl", "Свой UpdInfo.txt", entry.UpdateInfoUrl);
+        f.Check("localupd", "Использовать локальный UpdInfo.txt", entry.UseLocalUpdateInfo);
+        f.PathField("updfile", "Локальный UpdInfo.txt", entry.LocalUpdateInfoFile);
         f.Choice("group", "Группа", entry.Group, new[] { "" }.Concat(State.Catalog.Groups.Select(g => g.Path)));
-        f.Text("version", "Платформа", entry.Version).IsReadOnly = common;
+        f.Check("favorite", "В избранном", entry.Favorite);
+        f.Heading("Используемая платформа");
+        f.Text("version", "Версия платформы", entry.Version).IsReadOnly = common;
+        f.Choice("client", "Режим", entry.Client, new[] { "Авто", "Обычный режим", "Толстый клиент", "Толстый управляемый", "Тонкий клиент" });
         f.Choice("arch", "Разрядность", entry.Architecture, new[] { "Авто", "x64", "x86" });
         f.PathField("exe", "Исполняемый файл 1С", entry.Executable);
         if (entry.Version != "7.7") f.Note("Закреплённый файл имеет приоритет. " + PlatformSelector.Hint);
-        f.Choice("client", "Клиент", entry.Client, new[] { "Авто", "Обычный режим", "Толстый управляемый", "Тонкий клиент" });
-        f.Check("admin", "Флаг Windows «от администратора»", entry.RunAsAdmin);
-        f.Note("В Linux клиент запускается от текущего пользователя. При переносе из Windows снимите флаг администратора и выберите нативный 1cv8 / 1cv8c. Серверное подключение: сервер/имя_базы.");
-        f.Section("Параметры запуска"); f.Text("user", "Пользователь Предприятия", entry.UserName); f.Text("duser", "Пользователь Конфигуратора", entry.DesignerUser);
-        f.Check("elogin", "Использовать сохранённое имя в Предприятии", entry.EnterpriseLogin); f.Check("dlogin", "Использовать сохранённое имя в Конфигураторе", entry.DesignerLogin);
-        f.Password("password", "Пароль Предприятия на этот сеанс"); f.Password("dpassword", "Пароль Конфигуратора на этот сеанс");
+        f.Heading("Параметры запуска");
         f.Text("args", "Дополнительные ключи", entry.ExtraArguments, true); f.PathField("epf", "Внешняя обработка", entry.ExternalProcessor);
-        f.Choice("double", "Двойной щелчок", entry.DoubleClickAction, new[] { "Предприятие", "Конфигуратор", "Свойства", "Предприятие с параметрами" });
-        f.Section("Расширенные параметры"); f.Text("lang", "Язык интерфейса /L", entry.Advanced.Language); f.Text("parameter", "Параметр запуска /C", entry.Advanced.StartupParameter); f.Text("area", "Область данных /Z", entry.Advanced.DataArea);
-        f.Check("taxi", "Интерфейс Такси", entry.Advanced.Taxi); f.Check("cache", "Очистить кэш при запуске /ClearCache", entry.Advanced.ClearCache); f.Check("jobs", "Запретить задания файловой базы", entry.Advanced.DisableScheduledJobs);
-        f.Check("repository", "Использовать хранилище конфигурации", entry.UseRepository); f.Text("repo", "Адрес хранилища", entry.Repository); f.Text("repouser", "Пользователь хранилища", entry.RepositoryUser); f.Password("repopass", "Пароль хранилища на сеанс");
-        f.Section("Веб-публикация"); f.Choice("webspeed", "Скорость", entry.WebOptions.Speed, new[] { "По умолчанию", "Обычная", "Низкая", "Выбирать при запуске" });
+
+        f.Section("2. Подключение");
+        var kind = f.Choice("kind", "Тип базы", entry.Kind switch { "Server" => "На сервере 1С", "Web" => "Веб-публикация", _ => "В каталоге" },
+            new[] { "В каталоге", "На сервере 1С", "Веб-публикация" });
+        kind.IsEnabled = !common;
+        string Kind() => f.Value("kind") switch { "На сервере 1С" => "Server", "Веб-публикация" => "Web", _ => "File" };
+        f.PathField("location", "Каталог базы", entry.Kind == "File" ? entry.Location : "", folder: true).IsReadOnly = common;
+        var address = entry.Kind == "Server" ? entry.Location.Replace('\\', '/') : "";
+        int separator = address.LastIndexOf('/');
+        f.Text("server", "Кластер серверов", separator < 0 ? address : address[..separator]).IsReadOnly = common;
+        f.Text("reference", "Имя базы на сервере", separator < 0 ? "" : address[(separator + 1)..]).IsReadOnly = common;
+        f.Text("url", "Адрес публикации", entry.Kind == "Web" ? entry.Location : "").IsReadOnly = common;
+        string Location() => Kind() switch
+        {
+            "Server" => f.Value("server").Trim() + "/" + f.Value("reference").Trim(),
+            "Web" => f.Value("url").Trim(),
+            _ => f.Value("location").Trim()
+        };
+        f.Choice("webspeed", "Скорость", entry.WebOptions.Speed, new[] { "По умолчанию", "Обычная", "Низкая", "Выбирать при запуске" });
         f.Choice("webauth", "HTTP-аутентификация", entry.WebOptions.Authentication, new[] { "По умолчанию", "Запрашивать", "Windows" }); f.Text("webuser", "HTTP-пользователь", entry.WebOptions.User);
         f.Choice("webproxy", "Прокси", entry.WebOptions.Proxy, new[] { "По умолчанию", "Без прокси", "Указать" }); f.Text("proxyhost", "Сервер прокси", entry.WebOptions.ProxyServer); f.Text("proxyport", "Порт", entry.WebOptions.ProxyPort.ToString()); f.Text("proxyuser", "Пользователь прокси", entry.WebOptions.ProxyUser);
-        f.Section("Сведения"); f.Text("description", "Описание", entry.Description, true); f.Text("notes", "Заметки", entry.Notes, true); f.Text("cfgname", "Конфигурация", entry.ConfigurationName); f.Text("cfgversion", "Релиз базы", entry.ConfigurationVersion);
-        f.Text("updurl", "HTTPS UpdInfo.txt", entry.UpdateInfoUrl); f.Check("localupd", "Использовать локальный UpdInfo.txt", entry.UseLocalUpdateInfo); f.PathField("updfile", "Локальный UpdInfo.txt", entry.LocalUpdateInfoFile);
-        f.Check("protected", "Запретить удаление записи", entry.DisallowDelete); f.Check("favorite", "Избранное", entry.Favorite);
+        void ChangeKind()
+        {
+            f.SetFieldVisible("location", Kind() == "File");
+            foreach (var key in new[] { "server", "reference" }) f.SetFieldVisible(key, Kind() == "Server");
+            foreach (var key in new[] { "url", "webspeed", "webauth", "webuser", "webproxy", "proxyhost", "proxyport", "proxyuser" })
+                f.SetFieldVisible(key, Kind() == "Web");
+        }
+        kind.SelectionChanged += (_, _) => ChangeKind();
+        ChangeKind();
+
+        f.Section("3. Аутентификация");
+        f.Heading("1С:Предприятие");
+        f.Check("elogin", "Использовать указанного пользователя", entry.EnterpriseLogin);
+        f.Text("user", "Пользователь", entry.UserName);
+        f.Password("password", "Пароль на этот сеанс");
+        f.Heading("Конфигуратор");
+        f.Check("dlogin", "Использовать указанного пользователя", entry.DesignerLogin);
+        f.Text("duser", "Пользователь", entry.DesignerUser);
+        f.Password("dpassword", "Пароль на этот сеанс");
+        f.Heading("Хранилище конфигурации");
+        f.Check("repository", "Использовать хранилище конфигурации", entry.UseRepository); f.Text("repo", "Адрес хранилища", entry.Repository); f.Text("repouser", "Пользователь хранилища", entry.RepositoryUser); f.Password("repopass", "Пароль хранилища на сеанс");
+
+        f.Section("4. Прочие свойства");
+        f.Choice("double", "Двойной щелчок", entry.DoubleClickAction, DoubleClickActions);
+        f.Check("admin", "Флаг Windows «от администратора»", entry.RunAsAdmin);
+        f.Note("В Linux клиент запускается от текущего пользователя. При переносе из Windows снимите флаг администратора и выберите нативный 1cv8 или 1cv8c.");
+        f.Note("Последний запуск: " + (entry.LastLaunch?.ToString("dd.MM.yyyy HH:mm") ?? "нет данных"));
+        f.Note("Идентификатор: " + entry.Id);
+        f.Check("protected", "Запретить удаление записи из списка", entry.DisallowDelete);
+        f.Heading("Расширенные параметры");
+        f.Text("lang", "Язык интерфейса /L", entry.Advanced.Language); f.Text("parameter", "Параметр запуска /C", entry.Advanced.StartupParameter); f.Text("area", "Область данных /Z", entry.Advanced.DataArea);
+        f.Check("taxi", "Интерфейс Такси", entry.Advanced.Taxi); f.Check("cache", "Очистить кэш при запуске /ClearCache", entry.Advanced.ClearCache); f.Check("jobs", "Запретить задания файловой базы", entry.Advanced.DisableScheduledJobs);
         f.Validate = () =>
         {
             if (string.IsNullOrWhiteSpace(f.Value("name"))) throw new ArgumentException("Укажите наименование базы.");
             if (f.Value("version").Trim() != "7.7") Need(PlatformSelector.Valid(f.Value("version")), "Укажите версию 8.x или оставьте поле пустым.");
             Need(f.Value("name").IndexOfAny(new[] { '\r', '\n', '[', ']' }) < 0, "В наименовании нельзя использовать переводы строк и квадратные скобки.");
-            if (f.Value("kind") == "File" && !Path.IsPathFullyQualified(f.Value("location"))) throw new ArgumentException("Для файловой базы нужен абсолютный путь Linux.");
-            if (f.Value("kind") == "Server") Need(f.Value("location").LastIndexOf('/') > 0 && !f.Value("location").EndsWith('/'), "Серверное подключение: сервер/имя_базы.");
-            if (f.Value("kind") == "Web" && (!Uri.TryCreate(f.Value("location"), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))) throw new ArgumentException("Укажите HTTP/HTTPS-адрес веб-публикации.");
+            if (Kind() == "File" && !Path.IsPathFullyQualified(Location())) throw new ArgumentException("Для файловой базы нужен абсолютный путь Linux.");
+            if (Kind() == "Server") Need(!string.IsNullOrWhiteSpace(f.Value("server")) && !string.IsNullOrWhiteSpace(f.Value("reference")), "Заполните кластер серверов и имя базы.");
+            if (Kind() == "Web" && (!Uri.TryCreate(Location(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))) throw new ArgumentException("Укажите HTTP/HTTPS-адрес веб-публикации.");
             LaunchArguments.Parse(f.Value("args")); if (!int.TryParse(f.Value("proxyport"), out var port) || port is < 1 or > 65535) throw new ArgumentException("Неверный порт прокси."); return true;
         };
+        if (connectionPage) f.SelectSection(1);
         if (!await f.ShowDialog<bool>(owner ?? this)) return null;
-        entry.Name = f.Value("name").Trim(); entry.Kind = f.Value("kind"); entry.Location = f.Value("location").Trim(); entry.Group = f.Value("group").Trim('/'); entry.Version = PlatformSelector.Normalize(f.Value("version")); entry.Architecture = f.Value("arch"); entry.Executable = f.Value("exe"); entry.Client = f.Value("client"); entry.RunAsAdmin = f.Flag("admin");
+        entry.Name = f.Value("name").Trim(); entry.Kind = Kind(); if (!common) entry.Location = Location(); entry.Group = f.Value("group").Trim('/'); entry.Version = PlatformSelector.Normalize(f.Value("version")); entry.Architecture = f.Value("arch"); entry.Executable = f.Value("exe"); entry.Client = f.Value("client"); entry.RunAsAdmin = f.Flag("admin");
         entry.UserName = f.Value("user"); entry.DesignerUser = f.Value("duser"); entry.EnterpriseLogin = f.Flag("elogin"); entry.DesignerLogin = f.Flag("dlogin"); entry.ExtraArguments = f.Value("args"); entry.ExternalProcessor = f.Value("epf"); entry.DoubleClickAction = f.Value("double");
         if (f.Value("password").Length > 0) entry.EnterpriseSecret = SecretStore.Protect(f.Value("password")); if (f.Value("dpassword").Length > 0) entry.DesignerSecret = SecretStore.Protect(f.Value("dpassword"));
         entry.Advanced.Language = f.Value("lang"); entry.Advanced.StartupParameter = f.Value("parameter"); entry.Advanced.DataArea = f.Value("area"); entry.Advanced.Taxi = f.Flag("taxi"); entry.Advanced.ClearCache = f.Flag("cache"); entry.Advanced.DisableScheduledJobs = f.Flag("jobs");
@@ -57,7 +107,21 @@ public sealed partial class MainWindow
         entry.WebOptions.Speed = f.Value("webspeed"); entry.WebOptions.Authentication = f.Value("webauth"); entry.WebOptions.User = f.Value("webuser"); entry.WebOptions.Proxy = f.Value("webproxy"); entry.WebOptions.ProxyServer = f.Value("proxyhost"); entry.WebOptions.ProxyPort = int.Parse(f.Value("proxyport")); entry.WebOptions.ProxyUser = f.Value("proxyuser");
         entry.Description = f.Value("description"); entry.Notes = f.Value("notes"); entry.ConfigurationName = f.Value("cfgname"); entry.ConfigurationVersion = f.Value("cfgversion"); entry.UpdateInfoUrl = f.Value("updurl"); entry.UseLocalUpdateInfo = f.Flag("localupd"); entry.LocalUpdateInfoFile = f.Value("updfile"); entry.DisallowDelete = f.Flag("protected"); entry.Favorite = f.Flag("favorite"); return entry;
     }
-    private async Task AddBase() { RequireEdit(); var entry = await EditEntry(new BaseEntry { Group = SelectedGroup, Version = State.Catalog.Settings.DefaultVersion }, "Добавить базу"); if (entry == null) return; State.Change(c => c.Bases.Add(entry)); Refresh(entry.Id); }
+    private Task AddBase() => AddBase("File");
+    private static readonly string[] DoubleClickActions = { "Предприятие", "Предприятие с аутентификацией", "Предприятие с параметрами", "Конфигуратор", "Свойства" };
+    private async Task AddBase(string kind)
+    {
+        RequireEdit();
+        var p = State.Catalog.Settings;
+        var entry = await EditEntry(new BaseEntry
+        {
+            Group = SelectedGroup, Kind = kind, Version = InLegacy ? "7.7" : p.DefaultVersion,
+            DoubleClickAction = p.DefaultDoubleClickAction
+        }, "Добавить базу");
+        if (entry == null) return;
+        State.Change(c => c.Bases.Add(entry));
+        Refresh(entry.Id);
+    }
     private async Task AddGroup()
     {
         RequireEdit(); var f = new Dialog("Добавить группу", 600, 300); f.Text("path", "Путь группы", SelectedGroup.Length > 0 ? SelectedGroup + "/" : ""); f.Note("Вложенные группы разделяются символом /.");
@@ -66,7 +130,7 @@ public sealed partial class MainWindow
     }
     private async Task Rename()
     {
-        RequireEdit(); if (MultipleBases) return; var row = Bases.SelectedItem as CatalogRow; if (row == null) return;
+        RequireEdit(); if (MultipleBases) return; var row = Bases.SelectedItem as CatalogRow; if (row == null || row.IsSection || InHistory) return;
         var f = new Dialog("Переименовать", 600, 300); f.Text("name", row.IsGroup ? "Путь группы" : "Наименование", row.Entry?.Name ?? row.Group);
         f.Validate = () => Need(!string.IsNullOrWhiteSpace(f.Value("name")), "Введите наименование.");
         if (!await f.ShowDialog<bool>(this)) return;
@@ -80,7 +144,7 @@ public sealed partial class MainWindow
     }
     private async Task Delete()
     {
-        RequireEdit(); if (MultipleBases) return; var row = Bases.SelectedItem as CatalogRow; if (row == null) return;
+        RequireEdit(); if (MultipleBases) return; var row = Bases.SelectedItem as CatalogRow; if (row == null || row.IsSection || InHistory) return;
         if (row.Entry == null)
         {
             if (State.Catalog.Bases.Any(b => b.Group == row.Group || b.Group.StartsWith(row.Group + "/", StringComparison.Ordinal))) throw new InvalidOperationException("Сначала перенесите или удалите базы этой группы.");

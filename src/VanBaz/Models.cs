@@ -90,7 +90,7 @@ public class Catalog
     public MigrationReport? Migration { get; set; }
     public List<ConfigurationSource> Configurations { get; set; } = new();
     public int FeatureMigrationVersion { get; set; }
-    public Catalog Copy() => JsonSerializer.Deserialize<Catalog>(JsonSerializer.Serialize(this))!;
+    public Catalog Copy() => JsonSerializer.Deserialize<Catalog>(JsonSerializer.SerializeToUtf8Bytes(this))!;
 }
 
 public class BaseGroup
@@ -115,6 +115,8 @@ public class CommandPreset
 
 public class Preferences
 {
+    public Preferences Copy() => JsonSerializer.Deserialize<Preferences>(JsonSerializer.SerializeToUtf8Bytes(this))!;
+
     public Dictionary<int, string> Bookmarks { get; set; } = new();
     public string ProxyMode { get; set; } = "Авто";
     public string ProxyUser { get; set; } = "";

@@ -31,7 +31,7 @@ public partial class MainWindow
     private void ShowThemes(Window owner) => CreateThemesDialog(owner).ShowDialog();
     private FormDialog CreateThemesDialog(Window owner)
     {
-        var preview = catalog.Copy().Settings;
+        var preview = catalog.Settings.Copy();
         var form = new FormDialog("Темы и избранные стили", 820, 710) { Owner = owner };
         var favorites = new List<ComboBox>();
         form.Section("Оформление");

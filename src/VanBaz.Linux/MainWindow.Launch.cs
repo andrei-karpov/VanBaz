@@ -9,7 +9,7 @@ public sealed partial class MainWindow
 {
     private Task Launch(bool designer) => MultipleBases
         ? LaunchEntries(selectedBases.Select(b => b.Copy()).ToArray(), designer, "Авто")
-        : LaunchCopy(RequireBase().Copy(), designer, sessionClient.SelectedItem as string ?? "Авто");
+        : LaunchCopy(RequireBase().Copy(), designer, CurrentClient);
 
     private Task LaunchCopy(BaseEntry entry, bool designer, string client, Window? owner = null)
         => LaunchEntries(new[] { entry }, designer, client, owner);
@@ -74,11 +74,12 @@ public sealed partial class MainWindow
         });
         Refresh(b.Id);
     }
-    private async Task Platforms()
+    private Task Platforms() => ShowPlatforms(this);
+    private async Task ShowPlatforms(Window owner)
     {
         await State.ScanPlatforms(); var f = new Dialog("Установленные платформы 1С", 850, 600, "Закрыть");
         var list = new ListBox { ItemsSource = State.Platforms, MinHeight = 330, ItemTemplate = new FuncDataTemplate<PlatformInfo>((p, _) => new TextBlock { Text = p.Display + "\n" + p.Directory + "\n" + (p.ThickClient ? "Предприятие / Конфигуратор" : "") + (p.ThinClient ? " · Тонкий клиент" : "") }) }; f.Element(list);
-        f.Note(State.Notice); f.Action("Открыть каталог платформы", () => { if (list.SelectedItem is PlatformInfo p) LinuxIntegration.Open(p.Directory); return Task.CompletedTask; }); await f.ShowDialog<bool>(this);
+        f.Note(State.Notice); f.Action("Открыть каталог платформы", () => { if (list.SelectedItem is PlatformInfo p) LinuxIntegration.Open(p.Directory); return Task.CompletedTask; }); await f.ShowDialog<bool>(owner);
     }
     private async Task Profiles()
     {
@@ -123,7 +124,8 @@ public sealed partial class MainWindow
         var f = new Dialog("Процессы 1С", 800, 570, "Закрыть"); var list = new ListBox { MinHeight = 310 }; f.Element(list);
         void RefreshList() => list.ItemsSource = ClientProcesses.List(); RefreshList();
         f.Action("Обновить", () => { RefreshList(); return Task.CompletedTask; });
-        f.Action("Завершить выбранный процесс…", async () => { RequireEdit(); if (list.SelectedItem is not ClientProcess process || !await Dialog.Confirm(f, "Завершить процесс", process + "\nНесохранённые данные сеанса могут быть потеряны.")) return; ClientProcesses.Close(process, true); RefreshList(); }); await f.ShowDialog<bool>(this);
+        if (State.CanEdit) f.Action("Завершить выбранный процесс…", async () => { RequireEdit(); if (list.SelectedItem is not ClientProcess process || !await Dialog.Confirm(f, "Завершить процесс", process + "\nНесохранённые данные сеанса могут быть потеряны.")) return; ClientProcesses.Close(process, true); RefreshList(); });
+        await f.ShowDialog<bool>(this);
     }
     private bool TrayConfirmed => tray != null && State.Catalog.Settings.SourceSettings.GetValueOrDefault("Linux.TrayConfirmed") == "1";
 }

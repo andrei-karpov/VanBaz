@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private bool ready;
     private bool scanning;
     private bool rebuildingSelection;
+    private readonly System.Collections.ObjectModel.ObservableCollection<ListRow> displayedRows = new();
     private BaseEntry[] selectedBases = Array.Empty<BaseEntry>();
     private bool MultipleBases => IsBaseView && selectedBases.Length > 1;
     private BaseEntry? Selected => IsBaseView ? (selectedBases.Length == 1 ? selectedBases[0] : null) : HistoryTab.IsChecked == true && HistoryGrid.SelectedItem is LaunchRecord r ? catalog.Bases.FirstOrDefault(b => b.Id == r.BaseId) : null;
@@ -33,13 +34,13 @@ public partial class MainWindow : Window
     {
         this.store = store; this.catalog = catalog; this.isolatedSession = isolatedSession; this.useOfficialLists = useOfficialLists && !isolatedSession; modeOverride = options?.Mode; modeLocked = options?.LockMode == true;
         InitializeComponent();
+        BasesGrid.ItemsSource = displayedRows;
         SearchBox.ToolTip = "Поиск по имени, ID, группе и подключению · Ctrl+F";
         VersionFilter.ItemsSource = new[] { "Все", "8.1", "8.2", "8.3", "8.4", "8.5" };
         VersionFilter.SelectedIndex = 0;
         ready = true;
         foreach (var key in catalog.Settings.CollapsedGroups) collapsed.Add(key);
         ApplyPreferences(true);
-        BuildRows(catalog.Settings.SelectedId);
         InitializeTray();
         InitializeInteraction(); InitializeColumns();
         Loaded += async (_, _) => { ApplyStartupDisplay(); if (catalog.Settings.StartMinimized) WindowState = WindowState.Minimized; ApplyDesktopSettings(); CheckPendingRecovery(); await RefreshOfficialListsAsync(); await RefreshMetadata(); await CheckAppUpdateOnStartup(); };
@@ -49,26 +50,49 @@ public partial class MainWindow : Window
     private void BuildRows(string? selectId = null)
     {
         if (!ready) return;
+        bool explicitTarget = selectId != null;
         var keep = selectId == null && BasesGrid.SelectedItems.Count > 1
             ? BasesGrid.SelectedItems.OfType<ListRow>().Where(r => r.Entry != null).Select(r => (r.Entry!.Id, r.Icon == "★")).ToHashSet()
             : null;
-        string? selectGroup = selectId == null && (BasesGrid.SelectedItem as ListRow) is { IsGroup: true } selectedGroup ? selectedGroup.GroupKey : null;
-        selectId ??= (BasesGrid.SelectedItem as ListRow)?.Entry?.Id;
+        var current = BasesGrid.SelectedItem as ListRow;
+        string? selectGroup = !explicitTarget && current is { IsGroup: true } ? current.GroupKey : null;
+        bool fromList = !explicitTarget && current is { Entry: not null, Icon: not "★" };
+        selectId ??= current?.Entry?.Id;
         var term = SearchBox.Text.Trim();
-        var version = LegacyTab.IsChecked != true && VersionFilter.SelectedIndex > 0 ? (string)VersionFilter.SelectedItem : "";
-        var filtered = catalog.Bases.Where(b => (LegacyTab.IsChecked == true ? b.Version == "7.7" : b.Version != "7.7") && (version.Length == 0 || b.Version == version || b.Version.StartsWith(version + ".")) &&
+        if (!IsBaseView)
+        {
+            RefreshHistory(term);
+            EmptyPanel.Visibility = Visibility.Collapsed;
+            NoResults.Visibility = Visible(term.Length > 0 && HistoryGrid.Items.Count == 0);
+            StatusText.Text = $"История: {HistoryGrid.Items.Count} · Enter — найти базу";
+            UpdateSelection();
+            return;
+        }
+        bool legacy = LegacyTab.IsChecked == true;
+        var version = !legacy && VersionFilter.SelectedIndex > 0 ? (string)VersionFilter.SelectedItem : "";
+        var filtered = catalog.Bases.Where(b => (legacy ? b.Version == "7.7" : b.Version != "7.7") && (version.Length == 0 || b.Version == version || b.Version.StartsWith(version + ".")) &&
             (term.Length == 0 || (b.Name + " " + b.Id + " " + b.Group + " " + b.Location + " " + b.Notes + " " + b.Description).Contains(term, StringComparison.CurrentCultureIgnoreCase))).ToList();
-        var rows = new List<ListRow>();
+        var rows = new List<ListRow>(filtered.Count + catalog.Groups.Count + 2);
+        var groups = catalog.Groups.ToLookup(g => g.Path);
+        var colors = new Dictionary<(string Color, string Background), string>();
+        string Readable(string color, string background = "ThemeSurface")
+        {
+            if (!colors.TryGetValue((color, background), out var value))
+                colors[(color, background)] = value = ThemeService.Readable(color, background);
+            return value;
+        }
         void AddHeader(string title, string key, int count, int indent = 0)
         {
-            rows.Add(new() { IsGroup = true, Name = title + (catalog.Settings.ShowCounts ? "   [" + count + "]" : ""), GroupKey = key, Icon = collapsed.Contains(key) && term.Length == 0 ? "▸" : "▾", Indent = indent, Foreground = ThemeService.Readable(key.StartsWith("group:") ? catalog.Groups.FirstOrDefault(g => g.Path == key[6..])?.Color ?? "#287EB0" : "#287EB0", "ThemeGroup") });
+            string color = key.StartsWith("group:") ? groups[key[6..]].FirstOrDefault()?.Color ?? "#287EB0" : "#287EB0";
+            rows.Add(new() { IsGroup = true, Name = title + (catalog.Settings.ShowCounts ? "   [" + count + "]" : ""), GroupKey = key, Icon = collapsed.Contains(key) && term.Length == 0 ? "▸" : "▾", Indent = indent, Foreground = Readable(color, "ThemeGroup") });
         }
         void AddBase(BaseEntry b, int indent = 17, bool favorite = false)
         {
             bool checkedFile = metadata.TryGetValue(b.Id, out var meta);
             rows.Add(new() { Entry = b, Name = b.Name, Icon = favorite ? "★" : b.Kind switch { "Server" => "▥", "Web" => "◎", _ => "▪" },
                 Date = meta.Date ?? "", Size = meta.Size ?? "", Indent = indent, Hint = b.Location, MissingBold = checkedFile && meta.Size == "" && catalog.Settings.CheckExistence && catalog.Settings.MissingBold, MissingItalic = checkedFile && meta.Size == "" && catalog.Settings.CheckExistence && catalog.Settings.MissingItalic, MissingStrike = checkedFile && meta.Size == "" && catalog.Settings.CheckExistence && catalog.Settings.MissingStrike,
-                Foreground = ThemeService.Readable(ListEntryColor(b, favorite, checkedFile && meta.Size == "" && catalog.Settings.CheckExistence)) });
+                Version = b.Version.Length == 0 ? "Авто" : b.Version, FavoriteGlyph = b.Favorite ? "★" : "☆",
+                Foreground = Readable(ListEntryColor(b, favorite, checkedFile && meta.Size == "" && catalog.Settings.CheckExistence)) });
         }
         var favorites = filtered.Where(b => b.Favorite).ToList();
         if (favorites.Count > 0)
@@ -81,24 +105,32 @@ public partial class MainWindow : Window
             AddHeader("ИНФОРМАЦИОННЫЕ БАЗЫ", "@all", filtered.Count);
             if (!collapsed.Contains("@all") || term.Length > 0)
             {
+                var byGroup = filtered.ToLookup(b => b.Group, StringComparer.OrdinalIgnoreCase);
                 var allGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var path in catalog.Groups.Select(g => g.Path).Concat(filtered.Select(b => b.Group)))
+                foreach (var path in catalog.Groups.Select(g => g.Path).Concat(byGroup.Select(group => group.Key)))
                 {
                     string prefix = "";
                     foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries)) { prefix = prefix.Length == 0 ? part : prefix + "/" + part; allGroups.Add(prefix); }
                 }
+                var totals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var group in byGroup)
+                {
+                    int count = group.Count();
+                    for (var path = group.Key; path.Length > 0; path = ParentGroup(path))
+                        totals[path] = totals.GetValueOrDefault(path) + count;
+                }
+                var subgroups = allGroups.Where(g => term.Length == 0 && version.Length == 0 && !legacy || totals.ContainsKey(g))
+                    .ToLookup(ParentGroup, StringComparer.OrdinalIgnoreCase);
                 void Children(string parent, int depth)
                 {
-                    var children = allGroups.Where(g => ParentGroup(g).Equals(parent, StringComparison.OrdinalIgnoreCase) && (term.Length == 0 && version.Length == 0 && LegacyTab.IsChecked != true || filtered.Any(b => InGroup(b.Group, g))));
-                    children = catalog.Settings.Alphabetical ? children.OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase) : children.OrderBy(g => catalog.Groups.FirstOrDefault(x => x.Path == g)?.Order ?? 0);
-                    var bases = filtered.Where(b => b.Group.Equals(parent, StringComparison.OrdinalIgnoreCase));
-                    bases = SortEntries(bases);
+                    var children = catalog.Settings.Alphabetical ? subgroups[parent].OrderBy(g => g, StringComparer.CurrentCultureIgnoreCase) : subgroups[parent].OrderBy(g => groups[g].FirstOrDefault()?.Order ?? 0);
+                    var bases = SortEntries(byGroup[parent]);
                     void AddEntries() { foreach (var b in bases) AddBase(b, 16 + depth * 17); }
                     if (!catalog.Settings.GroupsFirst) AddEntries();
                     foreach (var group in children)
                     {
                         var key = "group:" + group;
-                        AddHeader(group.Split('/').Last(), key, filtered.Count(b => InGroup(b.Group, group)), 7 + depth * 17);
+                        AddHeader(group.Split('/').Last(), key, totals.GetValueOrDefault(group), 7 + depth * 17);
                         if (!collapsed.Contains(key) || term.Length > 0) Children(group, depth + 1);
                     }
                     if (catalog.Settings.GroupsFirst) AddEntries();
@@ -107,39 +139,55 @@ public partial class MainWindow : Window
             }
         }
         UpdateSortArrows();
-        var selected = (selectId == null ? null : rows.FirstOrDefault(r => r.Entry?.Id == selectId)) ?? (selectGroup == null ? null : rows.FirstOrDefault(r => r.GroupKey == selectGroup)) ?? rows.FirstOrDefault(r => r.Entry != null);
         rebuildingSelection = true;
         try
         {
-            BasesGrid.ItemsSource = rows;
-            if (keep != null)
-                foreach (var row in rows.Where(r => r.Entry != null && keep.Contains((r.Entry.Id, r.Icon == "★"))))
-                    BasesGrid.SelectedItems.Add(row);
-            if (BasesGrid.SelectedItems.Count == 0) BasesGrid.SelectedItem = selected;
+            // Reuse realized cells. Selection follows registrations, never their old positions.
+            if (explicitTarget || BasesGrid.SelectedItems.Count == 0 || displayedRows.Count != rows.Count ||
+                !displayedRows.Zip(rows).All(p => p.First.SameDisplay(p.Second)))
+            {
+                BasesGrid.UnselectAll();
+                while (displayedRows.Count > rows.Count) displayedRows.RemoveAt(displayedRows.Count - 1);
+                for (int i = 0; i < displayedRows.Count; i++) displayedRows[i].UpdateFrom(rows[i]);
+                for (int i = displayedRows.Count; i < rows.Count; i++) displayedRows.Add(rows[i]);
+                if (keep != null)
+                    foreach (var row in displayedRows.Where(r => r.Entry != null && keep.Contains((r.Entry.Id, r.Icon == "★"))))
+                        BasesGrid.SelectedItems.Add(row);
+                if (BasesGrid.SelectedItems.Count == 0)
+                    BasesGrid.SelectedItem = (fromList ? displayedRows.FirstOrDefault(r => r.Entry?.Id == selectId && r.Icon != "★") : null)
+                        ?? (selectId == null ? null : displayedRows.FirstOrDefault(r => r.Entry?.Id == selectId))
+                        ?? (selectGroup == null ? null : displayedRows.FirstOrDefault(r => r.GroupKey == selectGroup))
+                        ?? displayedRows.FirstOrDefault(r => r.Entry != null);
+            }
         }
         finally { rebuildingSelection = false; }
-        EmptyPanel.Visibility = catalog.Bases.All(b => LegacyTab.IsChecked == true ? b.Version != "7.7" : b.Version == "7.7") && IsBaseView && term.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        NoResults.Visibility = term.Length > 0 && filtered.Count == 0 && IsBaseView ? Visibility.Visible : Visibility.Collapsed;
-        var historySelection = HistoryGrid.SelectedItem;
-        HistoryGrid.ItemsSource = catalog.History.Where(h => term.Length == 0 || (h.Name + " " + h.Mode + " " + h.BaseId).Contains(term, StringComparison.CurrentCultureIgnoreCase)).OrderByDescending(h => h.Time).ToList();
-        HistoryGrid.SelectedItem = historySelection;
-        if (!IsBaseView) NoResults.Visibility = Visible(term.Length > 0 && HistoryGrid.Items.Count == 0);
-        StatusText.Text = IsBaseView ? $"Баз: {catalog.Bases.Count(b => LegacyTab.IsChecked == true ? b.Version == "7.7" : b.Version != "7.7")} · найдено: {filtered.Count}  |  Ctrl+щелчок — выбрать несколько баз" : $"История: {HistoryGrid.Items.Count} · Enter — найти базу";
+        int total = catalog.Bases.Count(b => legacy ? b.Version == "7.7" : b.Version != "7.7");
+        EmptyPanel.Visibility = Visible(total == 0 && term.Length == 0);
+        NoResults.Visibility = Visible(term.Length > 0 && filtered.Count == 0);
+        StatusText.Text = $"Баз: {total} · найдено: {filtered.Count}  |  Ctrl+щелчок — выбрать несколько баз";
         UpdateSelection();
-        RefreshTrayMenu();
+    }
+
+    private void RefreshHistory(string term)
+    {
+        var historySelection = HistoryGrid.SelectedItem;
+        var records = catalog.History.Where(h => term.Length == 0 || (h.Name + " " + h.Mode + " " + h.BaseId).Contains(term, StringComparison.CurrentCultureIgnoreCase)).OrderByDescending(h => h.Time).ToList();
+        if (HistoryGrid.ItemsSource is List<LaunchRecord> current && current.SequenceEqual(records)) return;
+        HistoryGrid.ItemsSource = records;
+        HistoryGrid.SelectedItem = historySelection;
     }
 
     private async Task RefreshMetadata()
     {
         if (scanning) return;
         scanning = true; UpdateActionStates();
-        var entries = catalog.Bases.Select(b => b.Copy()).ToList();
+        var entries = catalog.Bases.Where(b => b.Kind == "File").Select(b => (b.Id, b.Location, b.Version)).ToArray();
         try
         {
             var result = await Task.Run(() =>
             {
                 var found = new Dictionary<string, (string, string, long?, DateTime?)>();
-                foreach (var b in entries.Where(b => b.Kind == "File"))
+                foreach (var b in entries)
                 {
                     try
                     {
@@ -153,6 +201,7 @@ public partial class MainWindow : Window
                 }
                 return found;
             });
+            if (metadata.Count == result.Count && result.All(p => metadata.TryGetValue(p.Key, out var old) && old == p.Value)) return;
             metadata.Clear();
             foreach (var item in result) metadata[item.Key] = item.Value;
             BuildRows();
@@ -163,19 +212,22 @@ public partial class MainWindow : Window
     private void UpdateSelection()
     {
         selectedBases = LaunchBatch.Selection(BasesGrid.SelectedItems.OfType<ListRow>().Select(r => r.Entry));
-        BasesGrid.SetValue(CellHighlightProperty, catalog.Settings.CellHighlight && BasesGrid.SelectedItems.Count <= 1);
+        bool highlight = catalog.Settings.CellHighlight && BasesGrid.SelectedItems.Count <= 1;
+        if ((bool)BasesGrid.GetValue(CellHighlightProperty) != highlight) BasesGrid.SetValue(CellHighlightProperty, highlight);
         var b = Selected;
         SelectedName.Text = MultipleBases ? $"Выбрано баз: {selectedBases.Length}" : b?.Name ?? "Выберите информационную базу";
         SelectedNotes.Text = MultipleBases ? string.Join(", ", selectedBases.Select(x => x.Name)) : b == null ? "" : (b.Description + " " + b.Notes).Trim();
-        SelectedConnection.Text = b?.ConnectionDisplay ?? "";
+        var connection = b?.ConnectionDisplay ?? "";
+        var text = connection;
         if (MultipleBases)
         {
-            SelectedConnection.Text = "Enter или F3 — открыть все в 1С:Предприятии";
-            if (InterfaceMode != "Пользователь") SelectedConnection.Text += selectedBases.Any(x => x.Kind == "Web")
+            text = "Enter или F3 — открыть все в 1С:Предприятии";
+            if (InterfaceMode != "Пользователь") text += selectedBases.Any(x => x.Kind == "Web")
                 ? " · Для Конфигуратора снимите выделение с веб-баз" : " · F4 — в Конфигураторе";
         }
+        SelectedConnection.Text = text;
         bool fileLink = b?.Kind == "File";
-        ConnectionLink.Content = b?.ConnectionDisplay ?? "";
+        ConnectionLink.Content = connection;
         ConnectionLink.Visibility = fileLink ? Visibility.Visible : Visibility.Collapsed;
         SelectedConnection.Visibility = fileLink ? Visibility.Collapsed : Visibility.Visible;
         ConnectionLink.IsEnabled = fileLink && !locked;

@@ -46,9 +46,16 @@ public partial class MainWindow
         CancelTrayAnimation();
         if (inTray)
         {
-            PlaceNormalWindow(trayDisplays != null && trayDisplays.SequenceEqual(DisplayAreas()) ? trayBounds : null); WindowState = trayWindowState; inTray = false;
+            // A hidden normal window needs a visible HWND before restoring from minimize.
+            // For a maximized window, set its normal bounds while hidden. Otherwise Windows
+            // can maximize on Show and SetWindowPos then shrinks the maximized frame.
+            if (!IsVisible && trayWindowState == WindowState.Normal) Show();
+            PlaceNormalWindow(trayDisplays != null && trayDisplays.SequenceEqual(DisplayAreas()) ? trayBounds : null);
+            WindowState = trayWindowState;
+            inTray = false;
         }
         else if (WindowState == WindowState.Minimized) WindowState = lastWindowState;
-        Show(); Activate();
+        if (!IsVisible) Show();
+        Activate();
     }
 }

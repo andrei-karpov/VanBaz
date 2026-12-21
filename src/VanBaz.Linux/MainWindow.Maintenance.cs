@@ -14,7 +14,13 @@ public sealed partial class MainWindow
     private static string LogText(string path) => !File.Exists(path) ? "Платформа не создала журнал." : new FileInfo(path).Length > 4 * 1024 * 1024 ? "Журнал больше 4 МБ. Откройте его отдельно: " + path : V8iImporter.ReadText(path);
     private async Task CreateBase()
     {
-        RequireEdit(); var b = await EditEntry(new() { Group = SelectedGroup, Version = State.Catalog.Settings.DefaultVersion }, "Создать информационную базу", true); if (b == null) return;
+        RequireEdit();
+        var b = await EditEntry(new()
+        {
+            Group = SelectedGroup, Version = State.Catalog.Settings.DefaultVersion,
+            DoubleClickAction = State.Catalog.Settings.DefaultDoubleClickAction
+        }, "Создать информационную базу", true);
+        if (b == null) return;
         var f = new Dialog("Создание базы · " + b.Name, 760, 650, "Создать"); f.PathField("cf", "Шаблон CF (необязательно)"); f.Text("locale", "Локализация", "ru_RU");
         f.Section("Серверная база"); f.Choice("dbms", "СУБД", "PostgreSQL", new[] { "PostgreSQL", "MSSQLServer", "IBMDB2", "OracleDatabase" }); f.Text("dbserver", "Сервер СУБД"); f.Text("db", "Имя базы СУБД"); f.Text("dbuser", "Пользователь СУБД"); f.Password("dbpass", "Пароль СУБД на операцию"); f.Text("clusteruser", "Администратор кластера"); f.Password("clusterpass", "Пароль кластера на операцию"); f.Check("createdb", "Создать базу СУБД", true); f.Check("jobs", "Запретить регламентные задания", true);
         f.Note("Файловой базе нужен пустой каталог. После успешного создания регистрация будет добавлена в список. Если запись списка не удастся, созданная база останется на месте."); if (!await f.ShowDialog<bool>(this)) return;

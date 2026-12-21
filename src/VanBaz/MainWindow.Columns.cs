@@ -12,7 +12,6 @@ public partial class MainWindow
     private bool applyingColumns;
     private void InitializeColumns()
     {
-        ApplyColumnWidths();
         foreach (var column in BasesGrid.Columns.Where(c => c.SortMemberPath.Length > 0))
         {
             var descriptor = DependencyPropertyDescriptor.FromProperty(DataGridColumn.WidthProperty, typeof(DataGridColumn));
@@ -38,7 +37,7 @@ public partial class MainWindow
                 var text = new FormattedText(value, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(BasesGrid.FontFamily, BasesGrid.FontStyle, BasesGrid.FontWeight, BasesGrid.FontStretch), BasesGrid.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(BasesGrid).PixelsPerDip);
                 return Math.Max(minimum, Math.Ceiling(text.WidthIncludingTrailingWhitespace + 14));
             }
-            double versionWidth = catalog.Bases.Select(b => Fit(b.Version, 88)).DefaultIfEmpty(88).Max();
+            double versionWidth = catalog.Bases.Select(b => b.Version).Distinct().Select(v => Fit(v, 88)).DefaultIfEmpty(88).Max();
             foreach (var column in BasesGrid.Columns.Where(c => c.SortMemberPath.Length > 0))
             {
                 if (catalog.Settings.ColumnWidths.TryGetValue(column.SortMemberPath, out double width) && double.IsFinite(width)) column.Width = Math.Clamp(width, column.MinWidth, 1000);

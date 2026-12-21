@@ -26,7 +26,7 @@ public sealed class DesktopState : IDisposable
         {
             Catalog = Store.Load();
             if (Program.ListFile != null) Catalog.Settings.SourceSettings["Linux.UserList"] = Program.ListFile;
-            if (!File.Exists(Store.FilePath)) { Catalog.Settings.AfterLaunchAction = "Ничего не делать"; Catalog.Settings.Width = 1080; Catalog.Settings.Height = 720; }
+            if (!File.Exists(Store.FilePath)) Catalog.Settings.AfterLaunchAction = "Ничего не делать";
             FeatureMigration.Apply(Catalog);
             if (readOfficial) RefreshOfficial();
             if (!Store.HasPendingRecovery()) { Store.Save(Catalog); SnapshotService.SaveAutomatic(Store, Catalog, DateTime.Now); }

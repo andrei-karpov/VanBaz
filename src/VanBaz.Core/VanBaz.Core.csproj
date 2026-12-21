@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../VanBaz/Models.cs" Link="Models.cs" />
+    <Compile Include="../VanBaz/IconPaths.cs" Link="IconPaths.cs" />
     <Compile Include="../VanBaz/WindowGeometry.cs" Link="WindowGeometry.cs" />
     <Compile Include="../VanBaz/CatalogStore.cs" Link="CatalogStore.cs" />
     <Compile Include="../VanBaz/CatalogReconciler.cs" Link="CatalogReconciler.cs" />

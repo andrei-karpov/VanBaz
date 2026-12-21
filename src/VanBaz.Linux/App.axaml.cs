@@ -36,6 +36,7 @@ public static class Program
     public static string DataFolder { get; private set; } = "";
     public static string? ListFile { get; private set; }
     public static StartupOptions Startup { get; private set; } = new();
+    internal static System.Diagnostics.ProcessStartInfo? Restart { get; set; }
     [STAThread]
     public static int Main(string[] args)
     {
@@ -52,7 +53,13 @@ public static class Program
         Startup = StartupOptions.Parse(startupArgs.ToArray(), AppContext.BaseDirectory, Path.GetDirectoryName(data)!);
         DataFolder = Path.GetFullPath(Startup.DataFolder ?? data);
         if (InstanceChannel.SendExisting(DataFolder, args)) return 0;
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        int result = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        // The old instance has now released both the catalogue and its activation channel.
+        if (result == 0 && Restart != null)
+        {
+            using var next = System.Diagnostics.Process.Start(Restart);
+        }
+        return result;
     }
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
 }

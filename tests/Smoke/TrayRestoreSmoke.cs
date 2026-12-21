@@ -102,6 +102,14 @@ internal static class TrayRestoreSmoke
                 Require(minimized && !main.IsVisible && tray.Visible, "native minimize precedes tray hide after batch");
                 LeftClick(); Pump();
                 Require(grid.SelectedItems.Count == 3, "selection retained after saving history and restoring");
+                var search = (TextBox)main.FindName("SearchBox");
+                search.Text = "Учебная";
+                Require(grid.SelectedItems.Count == 3, "matching the same rows preserves multiple selection");
+                search.Text = "торговля";
+                search.Clear();
+                Require(grid.SelectedItems.Count == 1 && (grid.SelectedItem as ListRow)?.Entry?.Id == catalog.Bases[1].Id,
+                    "filtered-out bases are not selected again when the search clears");
+                grid.SelectAll();
                 Call(main, "SelectBaseInList", catalog.Bases[1].Id);
                 Require(grid.SelectedItems.Count == 1, "an explicit shortcut targets only its own base");
                 var bounds = Call(main, "CurrentPixelBounds");
@@ -119,10 +127,16 @@ internal static class TrayRestoreSmoke
                     Require(Equals(Call(main, "CurrentPixelBounds"), bounds), "normal bounds retained, cycle " + i);
                 }
                 Call(main, "HideToTray"); LeftClick(); Pump(350); Visible(WindowState.Normal, "single click during minimize cancels pending hide");
-                main.WindowState = WindowState.Maximized; Pump(); main.WindowState = WindowState.Minimized; Pump();
+                main.WindowState = WindowState.Maximized; Pump();
+                var maximizedBounds = Call(main, "CurrentPixelBounds");
+                Require(!Equals(maximizedBounds, bounds), "maximizing changes the native window bounds");
+                SystemCommands.MinimizeWindow(main); Pump(400);
+                Require(!main.IsVisible && tray.Visible, "native minimize of a maximized window hides to tray");
                 LeftClick(); Pump(); Visible(WindowState.Maximized, "single click restores maximized state after minimization");
+                Require(Equals(Call(main, "CurrentPixelBounds"), maximizedBounds), "maximized native bounds retained after minimize");
                 Call(main, "HideToTray"); Pump(350); Call(tray, "OnDoubleClick", EventArgs.Empty); LeftClick(); Pump();
                 Visible(WindowState.Maximized, "double-click and trailing click remain idempotent");
+                Require(Equals(Call(main, "CurrentPixelBounds"), maximizedBounds), "double-click retains maximized native bounds");
                 Call(main, "HideToTray"); Pump(350);
                 using var menu = new Forms.ContextMenuStrip(); Call(main, "PopulateTrayMenu", menu);
                 menu.Items.OfType<Forms.ToolStripMenuItem>().Single(x => x.Text == "Панель избранного").PerformClick(); Pump();

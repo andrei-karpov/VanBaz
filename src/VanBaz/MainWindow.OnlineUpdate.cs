@@ -53,7 +53,7 @@ public partial class MainWindow
                 if (isolatedSession && readFeed == null) { status.Text = "Сетевые запросы отключены в проверочной сессии."; return; }
                 if (!Commit(() => { catalog.Settings.AppUpdateUrl = url; catalog.Settings.CheckAppUpdates = auto.IsChecked == true; catalog.Settings.AutoDownloadAppUpdates = autoDownload.IsChecked == true; catalog.Settings.AppUpdateRemindAfterUtc = null; })) return;
                 release = null; readyUpdate = null; cancellation = new(); Busy(true); operations.Add("@feed"); status.Text = "Проверка канала…"; progress.IsIndeterminate = true;
-                var found = await (readFeed?.Invoke(url, cancellation.Token) ?? AppUpdateFeed.Check(url, catalog.Copy().Settings, cancellation.Token));
+                var found = await (readFeed?.Invoke(url, cancellation.Token) ?? AppUpdateFeed.Check(url, catalog.Settings.Copy(), cancellation.Token));
                 checkedUrl = url; notes.Text = found.Notes;
                 bool newer = new Version(found.Version) > typeof(App).Assembly.GetName().Version;
                 release = newer ? found : null;
@@ -73,7 +73,7 @@ public partial class MainWindow
             try
             {
                 cancellation = new(); Busy(true); operations.Add("@feed"); progress.IsIndeterminate = false; progress.Value = 0; status.Text = "Загрузка и проверка пакета…";
-                var prepared = readyUpdate ?? await (downloadPackage?.Invoke(release, checkedUrl, cancellation.Token) ?? AppUpdateFeed.Download(release, checkedUrl, catalog.Copy().Settings, Path.Combine(store.Folder, "Updates"), new Progress<double>(v => progress.Value = v), cancellation.Token));
+                var prepared = readyUpdate ?? await (downloadPackage?.Invoke(release, checkedUrl, cancellation.Token) ?? AppUpdateFeed.Download(release, checkedUrl, catalog.Settings.Copy(), Path.Combine(store.Folder, "Updates"), new Progress<double>(v => progress.Value = v), cancellation.Token));
                 readyUpdate = prepared; ProgramVersions.Archive(prepared.Folder, store.Folder);
                 operations.Remove("@feed");
                 if (!installAfter || isolatedSession) { status.Text = "ВанБаз " + prepared.Version + " загружен и проверен. Установите его кнопкой «Установить» или позже из сохранённых версий."; return; }
@@ -101,7 +101,7 @@ public partial class MainWindow
         if (isolatedSession || PortableDistribution.IncludesRuntime(AppContext.BaseDirectory) || !catalog.Settings.CheckAppUpdates || string.IsNullOrWhiteSpace(catalog.Settings.AppUpdateUrl) || catalog.Settings.AppUpdateRemindAfterUtc > DateTime.UtcNow) return;
         try
         {
-            var release = await AppUpdateFeed.Check(catalog.Settings.AppUpdateUrl, catalog.Copy().Settings, CancellationToken.None);
+            var release = await AppUpdateFeed.Check(catalog.Settings.AppUpdateUrl, catalog.Settings.Copy(), CancellationToken.None);
             if (IsLoaded && new Version(release.Version) > typeof(App).Assembly.GetName().Version)
             { AppUpdateButton.Content = "Обновление " + release.Version; AppUpdateButton.Visibility = Visibility.Visible; AppUpdateButton.ToolTip = "Открыть проверку и установку обновления ВанБаз"; }
         }
