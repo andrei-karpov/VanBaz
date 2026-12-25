@@ -87,6 +87,8 @@ public class BaseEditor : FormDialog
         Text("entuser", "Пользователь", entry.UserName);
         Password("entpass", "Пароль", entry.EnterpriseSecret, entry.EnterprisePasswordMissing);
         Heading("Конфигуратор");
+        Check("sameLogin", "Как в 1С:Предприятии", entry.DesignerUsesEnterpriseLogin);
+        Field("sameLogin").ToolTip = BaseEntry.DesignerLoginHint;
         Check("cfglogin", "Использовать указанного пользователя", entry.DesignerLogin);
         Text("cfguser", "Пользователь", entry.DesignerUser);
         Password("cfgpass", "Пароль", entry.DesignerSecret, entry.DesignerPasswordMissing);
@@ -107,10 +109,12 @@ public class BaseEditor : FormDialog
         void AuthenticationState()
         {
             foreach (var name in new[] { "entuser", "entpass" }) SetEnabled(name, Flag("entlogin"));
-            foreach (var name in new[] { "cfguser", "cfgpass" }) SetEnabled(name, Flag("cfglogin"));
+            bool separate = !Flag("sameLogin");
+            SetEnabled("cfglogin", separate);
+            foreach (var name in new[] { "cfguser", "cfgpass" }) SetEnabled(name, separate && Flag("cfglogin"));
             foreach (var name in new[] { "repository", "repouser", "repopass" }) SetEnabled(name, Flag("repositoryuse"));
         }
-        foreach (string name in new[] { "entlogin", "cfglogin", "repositoryuse" })
+        foreach (string name in new[] { "entlogin", "sameLogin", "cfglogin", "repositoryuse" })
         { var check = (System.Windows.Controls.CheckBox)Field(name); check.Checked += (_, _) => AuthenticationState(); check.Unchecked += (_, _) => AuthenticationState(); }
         AuthenticationState();
         void MetadataAvailability()
@@ -170,6 +174,7 @@ public class BaseEditor : FormDialog
         Result.ConfigurationName = Value("configname"); Result.UpdateInfoUrl = Value("updateurl");
         Result.ConfigurationId = configurations.FirstOrDefault(c => c.Name + " [" + c.Id + "]" == Value("configsource"))?.Id ?? "";
         Result.Favorite = Flag("favorite"); Result.Client = Value("client"); Result.Architecture = Value("arch"); Result.ExtraArguments = Value("args"); Result.ExternalProcessor = Value("epf");
+        Result.DesignerUsesEnterpriseLogin = Flag("sameLogin");
         Result.WindowsAuthentication = Value("wa"); Result.EnterpriseLogin = Flag("entlogin"); Result.DesignerLogin = Flag("cfglogin");
         if (kind == "Web" && Value("webproxy") == "Указать" && (Value("webproxyserver").Length == 0 || !int.TryParse(Value("webproxyport"), out int proxyPort) || proxyPort is < 1 or > 65535)) return SetError("Укажите сервер прокси и порт от 1 до 65535.");
         Result.WebOptions = new() { Speed = Value("webspeed"), Authentication = Value("webauth"), User = Value("webuser"), Proxy = Value("webproxy"), ProxyServer = Value("webproxyserver"), ProxyPort = int.TryParse(Value("webproxyport"), out int port) ? port : 8080, ProxyUser = Value("webproxyuser") };

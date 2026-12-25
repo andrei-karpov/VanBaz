@@ -26,7 +26,10 @@ public partial class MainWindow
                 // Do not invalidate the journal's exact before/after hashes with window preferences.
                 if (HasPendingCatalogRecovery()) return;
                 SaveWindowPlacement();
-                catalog.Settings.SelectedId = Selected?.Id ?? selectedBases.FirstOrDefault()?.Id ?? ""; catalog.Settings.CollapsedGroups = collapsed.ToList(); store.Save(catalog);
+                catalog.Settings.SelectedId = Selected?.Id ?? selectedBases.FirstOrDefault()?.Id ?? "";
+                catalog.Settings.SelectedInFavorites = IsBaseView && BasesGrid.SelectedItem is ListRow { Entry: not null } row
+                    ? row.Icon == "★" : null;
+                catalog.Settings.CollapsedGroups = collapsed.ToList(); store.Save(catalog);
             }
             catch (Exception ex) { e.Cancel = true; exitRequested = false; Error("Не удалось сохранить каталог", ex, applicationActions: false); }
         };

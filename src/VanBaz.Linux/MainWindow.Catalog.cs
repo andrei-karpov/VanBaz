@@ -67,13 +67,24 @@ public sealed partial class MainWindow
 
         f.Section("3. Аутентификация");
         f.Heading("1С:Предприятие");
-        f.Check("elogin", "Использовать указанного пользователя", entry.EnterpriseLogin);
-        f.Text("user", "Пользователь", entry.UserName);
-        f.Password("password", "Пароль на этот сеанс");
+        var enterpriseLogin = f.Check("elogin", "Использовать указанного пользователя", entry.EnterpriseLogin);
+        var enterpriseUser = f.Text("user", "Пользователь", entry.UserName);
+        var enterprisePassword = f.Password("password", "Пароль на этот сеанс");
         f.Heading("Конфигуратор");
-        f.Check("dlogin", "Использовать указанного пользователя", entry.DesignerLogin);
-        f.Text("duser", "Пользователь", entry.DesignerUser);
-        f.Password("dpassword", "Пароль на этот сеанс");
+        var sameLogin = f.Check("sameLogin", "Как в 1С:Предприятии", entry.DesignerUsesEnterpriseLogin);
+        ToolTip.SetTip(sameLogin, BaseEntry.DesignerLoginHint);
+        var designerLogin = f.Check("dlogin", "Использовать указанного пользователя", entry.DesignerLogin);
+        var designerUser = f.Text("duser", "Пользователь", entry.DesignerUser);
+        var designerPassword = f.Password("dpassword", "Пароль на этот сеанс");
+        void AuthenticationState()
+        {
+            enterpriseUser.IsEnabled = enterprisePassword.IsEnabled = enterpriseLogin.IsChecked == true;
+            designerLogin.IsEnabled = sameLogin.IsChecked != true;
+            designerUser.IsEnabled = designerPassword.IsEnabled = designerLogin.IsEnabled && designerLogin.IsChecked == true;
+        }
+        foreach (var check in new[] { enterpriseLogin, sameLogin, designerLogin })
+            check.IsCheckedChanged += (_, _) => AuthenticationState();
+        AuthenticationState();
         f.Heading("Хранилище конфигурации");
         f.Check("repository", "Использовать хранилище конфигурации", entry.UseRepository); f.Text("repo", "Адрес хранилища", entry.Repository); f.Text("repouser", "Пользователь хранилища", entry.RepositoryUser); f.Password("repopass", "Пароль хранилища на сеанс");
 
@@ -100,6 +111,7 @@ public sealed partial class MainWindow
         if (connectionPage) f.SelectSection(1);
         if (!await f.ShowDialog<bool>(owner ?? this)) return null;
         entry.Name = f.Value("name").Trim(); entry.Kind = Kind(); if (!common) entry.Location = Location(); entry.Group = f.Value("group").Trim('/'); entry.Version = PlatformSelector.Normalize(f.Value("version")); entry.Architecture = f.Value("arch"); entry.Executable = f.Value("exe"); entry.Client = f.Value("client"); entry.RunAsAdmin = f.Flag("admin");
+        entry.DesignerUsesEnterpriseLogin = f.Flag("sameLogin");
         entry.UserName = f.Value("user"); entry.DesignerUser = f.Value("duser"); entry.EnterpriseLogin = f.Flag("elogin"); entry.DesignerLogin = f.Flag("dlogin"); entry.ExtraArguments = f.Value("args"); entry.ExternalProcessor = f.Value("epf"); entry.DoubleClickAction = f.Value("double");
         if (f.Value("password").Length > 0) entry.EnterpriseSecret = SecretStore.Protect(f.Value("password")); if (f.Value("dpassword").Length > 0) entry.DesignerSecret = SecretStore.Protect(f.Value("dpassword"));
         entry.Advanced.Language = f.Value("lang"); entry.Advanced.StartupParameter = f.Value("parameter"); entry.Advanced.DataArea = f.Value("area"); entry.Advanced.Taxi = f.Flag("taxi"); entry.Advanced.ClearCache = f.Flag("cache"); entry.Advanced.DisableScheduledJobs = f.Flag("jobs");

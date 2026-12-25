@@ -48,6 +48,13 @@ internal static class V09Smoke
         {
             var b = new BaseEntry { Executable = exe, Location = @"D:\Synthetic Folder\", UserName = "Пользователь", Client = "Тонкий клиент", EnterpriseSecret = SecretStore.Protect("secret") };
             check(LaunchService.Build(b, false, "Авто", Array.Empty<PlatformInfo>()).FileName == thin, "Automatic session honours saved client");
+            var linked = b.Copy(); linked.DesignerUser = "Отдельный"; linked.DesignerUsesEnterpriseLogin = true;
+            var designerProfile = LaunchProfile.From(linked, true, "Авто");
+            linked.UserName = "Другой"; linked.EnterpriseSecret = SecretStore.Protect("updated");
+            var argumentsForDesigner = LaunchService.Build(linked, true, "Авто", Array.Empty<PlatformInfo>()).ArgumentList;
+            check(argumentsForDesigner.Contains("Другой") && argumentsForDesigner.Contains("updated") &&
+                designerProfile.Apply(linked).LoginFor(true).User == b.UserName && linked.DesignerUser == "Отдельный",
+                "Designer follows Enterprise changes while a profile and separate login keep their own credentials");
             var auto = b.Copy(); auto.Client = "Авто";
             check(LaunchService.Build(auto, false, "Авто", Array.Empty<PlatformInfo>()).ArgumentList.Contains("/AppAutoCheckMode") && !LaunchService.Build(auto, true, "Авто", Array.Empty<PlatformInfo>()).ArgumentList.Contains("/AppAutoCheckMode"), "Automatic client mode is passed to 1C only for Enterprise");
             var web = b.Copy(); web.Kind = "Web"; web.Location = "https://example.invalid/base";

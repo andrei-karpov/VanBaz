@@ -55,6 +55,8 @@ public sealed partial class MainWindow : Window
     private TrayIcon? tray;
     private InstanceChannel? channel;
     private bool busy, exiting, favoritesOnly, initialized;
+    private Task startupScan = Task.CompletedTask;
+    private BaseEntry? pendingEnter;
     public bool IsShuttingDown => exiting;
     private string? previousId;
     private Styles? themeStyles;
@@ -94,7 +96,18 @@ public sealed partial class MainWindow : Window
             if (!exiting && State.Catalog.Settings.CloseToTray && TrayConfirmed) { e.Cancel = true; HideToTray(); return; }
             if (!exiting) { e.Cancel = true; _ = Exit(); return; }
             exiting = true;
-            try { State.Change(c => { c.Settings.Width = Width; c.Settings.Height = Height; c.Settings.SelectedId = (Bases.SelectedItem as CatalogRow)?.Entry?.Id ?? ""; SaveColumns(c.Settings); }); } catch { }
+            try
+            {
+                var row = Bases.SelectedItem as CatalogRow;
+                State.Change(c =>
+                {
+                    c.Settings.Width = Width; c.Settings.Height = Height;
+                    c.Settings.SelectedId = row?.Entry?.Id ?? "";
+                    c.Settings.SelectedInFavorites = row?.InFavorites;
+                    SaveColumns(c.Settings);
+                });
+            }
+            catch { }
         };
         Closed += (_, _) => { exiting = true; channel?.Dispose(); backgroundUpdates.Cancel(); metadataCancellation.Cancel(); State.Dispose(); };
         PropertyChanged += (_, e) =>
@@ -115,6 +128,7 @@ public sealed partial class MainWindow : Window
         {
             if (initialized) return; initialized = true;
             SetupTray();
+            ScrollToSelection(focusList: true);
             channel = new InstanceChannel(State.Store.Folder, args => Dispatcher.UIThread.Post(async () =>
             {
                 if (exiting) return;
@@ -125,13 +139,37 @@ public sealed partial class MainWindow : Window
                 while (busy && !exiting && !temporarilyLocked) await Task.Delay(50);
                 if (!exiting && !temporarilyLocked) await Run(() => LaunchById(args[index + 1], args.Contains("--designer")));
             }));
-            await Run(async () => { await State.ScanPlatforms(); Refresh(); status.Text = State.Notice.Length > 0 ? State.Notice : "Готово. Баз: " + State.Catalog.Bases.Count; });
+            startupScan = Run(async () => { await State.ScanPlatforms(); Refresh(); status.Text = State.Notice.Length > 0 ? State.Notice : "Готово. Баз: " + State.Catalog.Bases.Count; });
+            await startupScan;
             int launch = Array.IndexOf(Program.Arguments, "--launch-id");
             if (launch >= 0 && launch + 1 < Program.Arguments.Length) { var id = Program.Arguments[launch + 1]; await Run(() => LaunchById(id, Program.Arguments.Contains("--designer"))); }
+            else if (pendingEnter is { } requested && IsActive && !temporarilyLocked &&
+                Bases.IsKeyboardFocusWithin && buttons["Enterprise"].IsEnabled && Selected?.Id == requested.Id)
+                await Run(() => Launch(false));
+            pendingEnter = null;
             if (Program.Startup.Minimized || State.Catalog.Settings.StartMinimized) MinimizeWindow();
             _ = CheckUpdateAtStartup();
         };
-        ApplyTheme(); Refresh();
+        ApplyTheme();
+        Refresh(State.Catalog.PrepareStartupSelection()?.Id);
+    }
+    private void ScrollToSelection(bool focusList = false)
+    {
+        if (InHistory) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (exiting || !IsVisible || WindowState == WindowState.Minimized || InHistory) return;
+            if (Bases.SelectedItem is CatalogRow row)
+            {
+                // Leave room for the horizontal scrollbar if it appears during layout.
+                int next = Bases.SelectedIndex + 1;
+                if (next > 0 && next < rows.Count) Bases.ScrollIntoView(rows[next], null);
+                Bases.ScrollIntoView(row, null);
+            }
+            if (focusList && !temporarilyLocked && !Search.IsKeyboardFocusWithin && !connection.IsKeyboardFocusWithin &&
+                !VersionFilter.IsKeyboardFocusWithin && !OwnedWindows.Any(w => w.IsVisible))
+                Bases.Focus();
+        }, DispatcherPriority.Loaded);
     }
     private void BuildColumns()
     {
@@ -316,6 +354,7 @@ public sealed partial class MainWindow : Window
             ? Bases.SelectedItems.OfType<CatalogRow>().Where(r => !r.IsGroup).Select(r => (r.Entry!.Id, r.InFavorites)).ToHashSet() : null;
         var previous = selectId == null || (Bases.SelectedItem as CatalogRow)?.Entry?.Id == selectId ? Bases.SelectedItem as CatalogRow : null;
         string? selected = selectId ?? previous?.Entry?.Id ?? p.SelectedId;
+        bool? inFavorites = !initialized ? p.SelectedInFavorites : previous?.Entry == null ? null : previous.InFavorites;
         string version = InLegacy || VersionFilter.SelectedIndex <= 0 ? "" : VersionFilter.SelectedItem as string ?? "";
         var all = State.Catalog.Bases.Where(b => (b.Version == "7.7") == InLegacy).ToList();
         var entries = all.Where(b => (!favoritesOnly || b.Favorite) &&
@@ -389,7 +428,7 @@ public sealed partial class MainWindow : Window
             {
                 if (Bases.SelectedItems.Count > 1) Bases.SelectedItems.Clear();
                 Bases.SelectedItem = (previous is { IsGroup: true } ? rows.FirstOrDefault(r => r.IsGroup && r.Group == previous.Group && r.SectionKey == previous.SectionKey) : null)
-                    ?? (previous?.Entry == null ? null : rows.FirstOrDefault(r => r.Entry?.Id == selected && r.InFavorites == previous.InFavorites))
+                    ?? (inFavorites == null ? null : rows.FirstOrDefault(r => r.Entry?.Id == selected && r.InFavorites == inFavorites))
                     ?? rows.FirstOrDefault(r => !r.IsGroup && r.Entry?.Id == selected)
                     ?? (selectId == null ? rows.FirstOrDefault(r => !r.IsGroup) : null);
             }
@@ -584,7 +623,18 @@ public sealed partial class MainWindow : Window
     }
     private async Task KeyPressed(KeyEventArgs e)
     {
-        if (busy || e.Handled || VersionFilter.IsDropDownOpen) return;
+        if (e.Handled || VersionFilter.IsDropDownOpen) return;
+        if (busy)
+        {
+            // Keep the first Enter during discovery. Never let the grid move to another row instead.
+            if (!startupScan.IsCompleted && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None &&
+                !InHistory && Bases.IsKeyboardFocusWithin && e.Source is not Button && Selected != null)
+            {
+                e.Handled = true;
+                pendingEnter = Selected;
+            }
+            return;
+        }
         if (e.Source is Control origin && origin.GetVisualAncestors().Prepend(origin).Any(c => c is MenuItem or Avalonia.Controls.ContextMenu)) return;
         bool control = e.KeyModifiers.HasFlag(KeyModifiers.Control), shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (e.Key == Key.M && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Alt)
@@ -690,9 +740,11 @@ public sealed partial class MainWindow : Window
     private Task ShowWindow()
     {
         if (exiting) return Task.CompletedTask;
+        bool restoring = hidingToTray || !IsVisible || WindowState == WindowState.Minimized;
         CancelTrayHide();
         var state = restoreState;
         Show(); WindowState = state; Activate(); UpdateStates();
+        if (restoring) ScrollToSelection(focusList: true);
         OwnedWindows.LastOrDefault(w => w.IsVisible)?.Activate();
         return Task.CompletedTask;
     }
@@ -744,7 +796,9 @@ public sealed partial class MainWindow : Window
         Shift+F3 / Shift+F4 — запросить вход в 1С для одной базы
         В истории Enter находит базу в каталоге.
 
+        При запуске ВанБаз выделяет базу, выбранную при выходе. Стрелки ↑ и ↓ меняют выделение, Enter запускает 1С:Предприятие.
         Alt+Enter — свойства, раздел «Подключение» для адреса базы
+        В разделе «Аутентификация» включите для Конфигуратора «Как в 1С:Предприятии», чтобы использовать одни данные для входа. Пароль действует до закрытия ВанБаз.
         Shift+F11 — изменить каталог файловой базы в свойствах
         Shift+F12 — открыть каталог файловой базы
         Insert / Ctrl+Insert — добавить базу / группу

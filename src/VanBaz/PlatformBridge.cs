@@ -16,10 +16,11 @@ public static class PlatformBridge
             throw new InvalidOperationException("Внешнее соединение поддерживает файловую или серверную базу 1С 8.x.");
         string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
         string result = entry.ConnectionDisplay;
-        if (entry.DesignerLogin && entry.DesignerUser.Length > 0)
+        var (login, user, secret) = entry.LoginFor(designer: true);
+        if (login && user.Length > 0)
         {
-            result += "Usr=" + Quote(entry.DesignerUser) + ";";
-            if (entry.DesignerSecret.Length > 0) result += "Pwd=" + Quote(SecretStore.Reveal(entry.DesignerSecret)) + ";";
+            result += "Usr=" + Quote(user) + ";";
+            if (secret.Length > 0) result += "Pwd=" + Quote(SecretStore.Reveal(secret)) + ";";
         }
         if (entry.WindowsAuthentication != "Авто") result += "WA=" + (entry.WindowsAuthentication == "Да" ? "1" : "0") + ";";
         if (accessCode.Length > 0) result += "UC=" + Quote(accessCode) + ";";

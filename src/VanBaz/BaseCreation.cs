@@ -43,7 +43,7 @@ public static class BaseCreation
         if (entry.Kind == "File") CacheService.EnsureOrdinaryPath(entry.Location);
         if (template.Length > 0 && (!File.Exists(template) || !Path.GetExtension(template).Equals(".cf", StringComparison.OrdinalIgnoreCase))) throw new IOException("Выберите существующий шаблон конфигурации .cf.");
         if (locale.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(locale, @"^[A-Za-z]{2,3}(?:[_-][A-Za-z]{2})?$")) throw new ArgumentException("Код локализации: например ru_RU.");
-        var copy = entry.Copy(); copy.ExtraArguments = ""; copy.ExternalProcessor = ""; copy.UseRepository = false; copy.DesignerLogin = false; copy.Advanced = new();
+        var copy = entry.Copy(); copy.ExtraArguments = ""; copy.ExternalProcessor = ""; copy.UseRepository = false; copy.DesignerUsesEnterpriseLogin = copy.DesignerLogin = false; copy.Advanced = new();
         var probe = LaunchService.Build(copy, true, "Толстый клиент", platforms, starter: starter);
         var info = new ProcessStartInfo(probe.FileName) { UseShellExecute = entry.RunAsAdmin }; if (entry.RunAsAdmin) info.Verb = "runas";
         info.ArgumentList.Add("CREATEINFOBASE"); info.ArgumentList.Add(Connection(entry, server));

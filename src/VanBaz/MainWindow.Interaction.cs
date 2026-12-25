@@ -396,7 +396,12 @@ public partial class MainWindow
         else if (key == Key.Enter)
         {
             if (HistoryGrid.IsKeyboardFocusWithin) Do(() => FindHistory_Click(this, e));
-            else if (BasesGrid.IsKeyboardFocusWithin) Do(() => { if (BasesGrid.SelectedItem is ListRow { IsGroup: true }) ToggleSelectedGroup(); else Launch(false); });
+            else if (BasesGrid.IsKeyboardFocusWithin) Do(() =>
+            {
+                if (BasesGrid.SelectedItem is ListRow { IsGroup: true }) ToggleSelectedGroup();
+                else if (!startupLists.IsCompleted) pendingEnter = Selected;
+                else Launch(false);
+            });
         }
         else if (key is Key.Left or Key.Right && BasesGrid.IsKeyboardFocusWithin && BasesGrid.SelectedItem is ListRow { IsGroup: true }) Do(() => ToggleSelectedGroup(key == Key.Right));
     }
@@ -409,7 +414,7 @@ public partial class MainWindow
     }
     private void RelocatePaths_Click(object sender, RoutedEventArgs e)
         => ShowRelocation();
-    private void Help_Click(object sender, RoutedEventArgs e) => FormDialog.ShowText(this, "Клавиши и действия", "Ctrl+щелчок — добавить базу к выделению или снять выделение\nEnter или F3 — открыть выбранные базы в 1С:Предприятии\nF4 — открыть в Конфигураторе, если среди выбранных баз нет веб-баз\nCtrl+F3 / Ctrl+F4 — параметры на один запуск для одной базы\nShift+F3 / Shift+F4 — запросить вход в 1С\nF5 — обновить сведения\nF6 — настройки\nF8 — избранное\nF9 / Alt+F9 — релиз базы / актуальные релизы\nF11 / F12 — свернуть / развернуть группы\nCtrl+F — поиск, Escape — очистить поиск\nВ F6 → Общие сворачивание в трей, крестик, Escape и действие после запуска базы настраиваются отдельно. Один щелчок по значку в трее возвращает окно.\nInsert / Ctrl+Insert — база / группа\nAlt+Enter — свойства выбранного элемента\nCtrl+L — снимки каталога\nCtrl+B — закладки\nF1 / Alt+F1 — справка\nAlt+F11 — системное меню\nCtrl+M / Alt+M — следующий монитор\n\nЩелчок по группе выделяет её. Стрелка слева и двойной щелчок сворачивают группу. Щёлкните правой кнопкой по выделенной строке, чтобы открыть меню для всех выбранных баз. В истории Enter находит базу в списке.");
+    private void Help_Click(object sender, RoutedEventArgs e) => FormDialog.ShowText(this, "Клавиши и действия", "Ctrl+щелчок — добавить базу к выделению или снять выделение\nEnter или F3 — открыть выбранные базы в 1С:Предприятии\nF4 — открыть в Конфигураторе, если среди выбранных баз нет веб-баз\nCtrl+F3 / Ctrl+F4 — параметры на один запуск для одной базы\nShift+F3 / Shift+F4 — запросить вход в 1С\nF5 — обновить сведения\nF6 — настройки\nF8 — избранное\nF9 / Alt+F9 — релиз базы / актуальные релизы\nF11 / F12 — свернуть / развернуть группы\nCtrl+F — поиск, Escape — очистить поиск\nВ F6 → Общие сворачивание в трей, крестик, Escape и действие после запуска базы настраиваются отдельно. Один щелчок по значку в трее возвращает окно.\nInsert / Ctrl+Insert — база / группа\nAlt+Enter — свойства выбранного элемента\nВ разделе «Аутентификация» включите для Конфигуратора «Как в 1С:Предприятии», чтобы использовать одни данные для входа.\nCtrl+L — снимки каталога\nCtrl+B — закладки\nF1 / Alt+F1 — справка\nAlt+F11 — системное меню\nCtrl+M / Alt+M — следующий монитор\n\nПри запуске ВанБаз выделяет базу, выбранную при выходе. Стрелки ↑ и ↓ меняют выделение, Enter запускает 1С:Предприятие. Щелчок по группе выделяет её. Стрелка слева и двойной щелчок сворачивают группу. Щёлкните правой кнопкой по выделенной строке, чтобы открыть меню для всех выбранных баз. В истории Enter находит базу в списке.");
 }
 
 internal sealed class OperationSet

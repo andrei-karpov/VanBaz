@@ -66,6 +66,8 @@ internal static class TrayRestoreSmoke
                 void Visible(WindowState state, string message) => Require(main.IsVisible && main.WindowState == state && main.Opacity == 1 && tray.Visible && Field(main, "trayPanel") == null, message);
                 Require(tray.Visible, "tray icon visible while main window is open at startup");
                 var grid = (DataGrid)main.FindName("BasesGrid");
+                Require(FocusManager.GetFocusedElement(main) is DataGridCell cell && cell.DataContext == grid.SelectedItem,
+                    "startup keyboard navigation starts on the selected row");
                 var run = (Button)main.FindName("EnterpriseButton");
                 var second = grid.Items.Cast<ListRow>().Single(r => r.Entry == catalog.Bases[1]);
                 CtrlClick(grid, second);

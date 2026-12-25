@@ -42,6 +42,7 @@ public partial class MainWindow
 
     private void ShowFromTray()
     {
+        bool restoring = inTray || !IsVisible || WindowState == WindowState.Minimized;
         trayPanel?.Close();
         CancelTrayAnimation();
         if (inTray)
@@ -57,5 +58,6 @@ public partial class MainWindow
         else if (WindowState == WindowState.Minimized) WindowState = lastWindowState;
         if (!IsVisible) Show();
         Activate();
+        if (restoring) ScrollToSelection(focusList: true);
     }
 }

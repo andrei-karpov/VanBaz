@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private readonly HashSet<string> collapsed = new();
     private PlatformInventory platformInventory = new();
     private Task? platformRefresh;
+    private Task startupLists = Task.CompletedTask;
+    private BaseEntry? pendingEnter;
     private List<PlatformInfo> platforms => platformInventory.Platforms;
     private readonly Dictionary<string, (string Date, string Size, long? Bytes, DateTime? Modified)> metadata = new();
     private bool ready;
@@ -38,13 +40,62 @@ public partial class MainWindow : Window
         SearchBox.ToolTip = "Поиск по имени, ID, группе и подключению · Ctrl+F";
         VersionFilter.ItemsSource = new[] { "Все", "8.1", "8.2", "8.3", "8.4", "8.5" };
         VersionFilter.SelectedIndex = 0;
+        if (catalog.PrepareStartupSelection()?.Version == "7.7") LegacyTab.IsChecked = true;
         ready = true;
         foreach (var key in catalog.Settings.CollapsedGroups) collapsed.Add(key);
         ApplyPreferences(true);
         InitializeTray();
         InitializeInteraction(); InitializeColumns();
-        Loaded += async (_, _) => { ApplyStartupDisplay(); if (catalog.Settings.StartMinimized) WindowState = WindowState.Minimized; ApplyDesktopSettings(); CheckPendingRecovery(); await RefreshOfficialListsAsync(); await RefreshMetadata(); await CheckAppUpdateOnStartup(); };
+        Loaded += async (_, _) =>
+        {
+            ApplyStartupDisplay();
+            if (catalog.Settings.StartMinimized) WindowState = WindowState.Minimized;
+            ApplyDesktopSettings();
+            ScrollToSelection(focusList: true);
+            CheckPendingRecovery();
+            int previousIndex = BasesGrid.SelectedIndex;
+            startupLists = RefreshOfficialListsAsync();
+            await startupLists;
+            if (BasesGrid.SelectedIndex != previousIndex)
+                ScrollToSelection(focusList: previousIndex < 0);
+            if (pendingEnter is { } requested)
+            {
+                pendingEnter = null;
+                if (IsActive && BasesGrid.IsKeyboardFocusWithin && CanLaunchSelection &&
+                    Selected is { } current && current.Id == requested.Id && current.ConnectionDisplay == requested.ConnectionDisplay)
+                    Launch(false);
+            }
+            previousIndex = BasesGrid.SelectedIndex;
+            await RefreshMetadata();
+            if (BasesGrid.SelectedIndex != previousIndex && (BasesGrid.IsKeyboardFocusWithin || Selected?.Id == catalog.Settings.SelectedId))
+                ScrollToSelection();
+            await CheckAppUpdateOnStartup();
+        };
         Closed += (_, _) => { platformInventory.Cancel(); hotkeys?.Dispose(); };
+    }
+
+    private void ScrollToSelection(bool focusList = false)
+    {
+        if (!IsBaseView) return;
+        // Wait for row virtualization. A later metadata refresh must not steal focus from search.
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!IsVisible || WindowState == WindowState.Minimized || !IsBaseView || locked) return;
+            var row = BasesGrid.SelectedItem as ListRow;
+            var column = BasesGrid.Columns[0];
+            if (row != null) BasesGrid.ScrollIntoView(row, column);
+            if ((!focusList && !BasesGrid.IsKeyboardFocusWithin) || SearchBox.IsKeyboardFocusWithin ||
+                SelectedConnection.IsKeyboardFocusWithin || VersionFilter.IsKeyboardFocusWithin ||
+                OwnedWindows.Cast<Window>().Any(w => w.IsVisible)) return;
+            if (row == null) { FocusManager.SetFocusedElement(this, BasesGrid); return; }
+
+            // WPF navigates from the focused cell. Realize the saved row even outside the first viewport.
+            BasesGrid.CurrentCell = new DataGridCellInfo(row, column);
+            BasesGrid.UpdateLayout();
+            DependencyObject? target = column.GetCellContent(row);
+            while (target != null && target is not DataGridCell) target = VisualTreeHelper.GetParent(target);
+            FocusManager.SetFocusedElement(this, target is DataGridCell cell ? cell : BasesGrid);
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void BuildRows(string? selectId = null)
@@ -56,7 +107,8 @@ public partial class MainWindow : Window
             : null;
         var current = BasesGrid.SelectedItem as ListRow;
         string? selectGroup = !explicitTarget && current is { IsGroup: true } ? current.GroupKey : null;
-        bool fromList = !explicitTarget && current is { Entry: not null, Icon: not "★" };
+        bool fromList = explicitTarget ? !IsLoaded && catalog.Settings.SelectedInFavorites == false
+            : current is { Entry: not null, Icon: not "★" };
         selectId ??= current?.Entry?.Id;
         var term = SearchBox.Text.Trim();
         if (!IsBaseView)

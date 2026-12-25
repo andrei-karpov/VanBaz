@@ -79,7 +79,9 @@ internal static class Check
     }
     private static async Task Gui(MainWindow window)
     {
-        await Wait(() => window.IsVisible && Button(window, "Settings").IsEnabled, "Main window did not finish opening."); window.Refresh(server.Id); await Task.Delay(150); Image(window, "main-light.png");
+        await Wait(() => window.IsVisible && Button(window, "Settings").IsEnabled, "Main window did not finish opening.");
+        await Wait(() => window.Bases.IsKeyboardFocusWithin, "The catalogue did not receive keyboard focus at startup.");
+        window.Refresh(server.Id); await Task.Delay(150); Image(window, "main-light.png");
         await Wait(() => window.Bases.ItemsSource!.Cast<CatalogRow>().Any(r => r.Entry?.Kind == "File" && r.Size.Length > 0 && r.Date.Length > 0), "File metadata did not reach the grid.");
         async Task<Dialog> OpenDialog(string button, string expected)
         {
@@ -125,9 +127,17 @@ internal static class Check
             kind.SelectedItem = type;
             Assert(Controls<TextBox>(properties).Single(t => t.Name == "Field_" + key).IsEffectivelyVisible, "Wrong connection fields for " + type);
         }
-        await Task.Delay(80); Image(properties, "properties.png"); Click(Button(properties, "DialogAccept"));
+        await Task.Delay(80); Image(properties, "properties.png");
+        properties.SelectSection(2);
+        var shared = Controls<CheckBox>(properties).Single(c => c.Name == "Field_sameLogin");
+        var designerUser = Controls<TextBox>(properties).Single(t => t.Name == "Field_duser");
+        Assert(shared.IsChecked == false && designerUser.IsEnabled, "Existing entries need separate logins by default.");
+        designerUser.Text = "Отдельный"; shared.IsChecked = true;
+        Assert(!designerUser.IsEnabled && !Controls<TextBox>(properties).Single(t => t.Name == "Field_dpassword").IsEnabled, "Linked Designer fields stayed editable.");
+        Click(Button(properties, "DialogAccept"));
         await Wait(() => Button(window, "Settings").IsEnabled, "Properties did not close.");
         Assert(window.Selected?.Location == server.Location, "Switching connection type overwrote the server address.");
+        Assert(window.Selected is { DesignerUsesEnterpriseLogin: true, DesignerUser: "Отдельный" } saved && saved.LoginFor(true).User == server.UserName, "Saving the link replaced the separate Designer login.");
         window.Search.Text = "Учебная база"; await Wait(() => window.Bases.ItemsSource!.Cast<CatalogRow>().Count(r => r.Entry != null && !r.InFavorites) == 1, "Search result differs after dispatch."); window.Search.Text = ""; window.Refresh(server.Id);
         RadioButton Client(string name) => Controls<RadioButton>(window).Single(c => c.Content as string == name);
         Client("Тонкий клиент").IsChecked = true; window.Refresh(server.Id);

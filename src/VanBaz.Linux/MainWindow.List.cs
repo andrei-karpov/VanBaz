@@ -151,7 +151,13 @@ public sealed partial class MainWindow
                     DispatcherTimer.RunOnce(() =>
                     {
                         metadataRefreshQueued = false;
-                        if (!exiting) Refresh();
+                        if (exiting) return;
+                        // Sorting by file metadata may move the restored row after the window opens.
+                        int index = Bases.SelectedIndex;
+                        bool follow = State.Catalog.Settings.SortColumn is "Size" or "Date" &&
+                            (Bases.IsKeyboardFocusWithin || Selected?.Id == State.Catalog.Settings.SelectedId) && !InHistory && !MultipleBases;
+                        Refresh();
+                        if (follow && index != Bases.SelectedIndex) ScrollToSelection();
                     }, TimeSpan.FromMilliseconds(80), DispatcherPriority.Background);
                 });
             }

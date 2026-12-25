@@ -56,9 +56,7 @@ public static class LaunchService
         var info = new ProcessStartInfo(executable) { UseShellExecute = entry.RunAsAdmin, WorkingDirectory = Path.GetDirectoryName(executable)! };
         if (entry.RunAsAdmin) info.Verb = "runas";
         info.ArgumentList.Add(designer ? "DESIGNER" : "ENTERPRISE");
-        bool login = designer ? entry.DesignerLogin : entry.EnterpriseLogin;
-        string user = designer ? entry.DesignerUser : entry.UserName;
-        string secret = designer ? entry.DesignerSecret : entry.EnterpriseSecret;
+        var (login, user, secret) = entry.LoginFor(designer);
         void Add(string key, string value) { info.ArgumentList.Add(key); info.ArgumentList.Add(value); }
         var connection = InfobaseConnection.For(entry);
         if (!login || user.Length > 0) { connection.Remove("Usr"); connection.Remove("Pwd"); }

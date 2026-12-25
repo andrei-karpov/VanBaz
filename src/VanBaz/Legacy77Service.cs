@@ -37,9 +37,8 @@ public static class Legacy77Service
         if (entry.RunAsAdmin) info.Verb = "runas";
         info.ArgumentList.Add(designer ? "config" : "enterprise");
         info.ArgumentList.Add("/D" + entry.Location);
-        string user = designer ? entry.DesignerUser : entry.UserName;
-        string secret = designer ? entry.DesignerSecret : entry.EnterpriseSecret;
-        if ((designer ? entry.DesignerLogin : entry.EnterpriseLogin) && user.Length > 0)
+        var (login, user, secret) = entry.LoginFor(designer);
+        if (login && user.Length > 0)
         { info.ArgumentList.Add("/N" + user); if (secret.Length > 0) info.ArgumentList.Add("/P" + SecretStore.Reveal(secret)); }
         if (includeExtras) foreach (var argument in LaunchService.SplitArguments(entry.ExtraArguments)) info.ArgumentList.Add(argument);
         return info;

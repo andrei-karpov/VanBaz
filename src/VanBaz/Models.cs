@@ -32,6 +32,8 @@ public class BaseEntry
     public bool DisallowDelete { get; set; }
     public bool EnterpriseLogin { get; set; } = true;
     public bool DesignerLogin { get; set; } = true;
+    public bool DesignerUsesEnterpriseLogin { get; set; }
+    public const string DesignerLoginHint = "Конфигуратор использует текущие настройки входа в 1С:Предприятие. Снимите флажок, чтобы вернуть отдельные настройки Конфигуратора.";
     public string DesignerUser { get; set; } = "";
     public string EnterpriseSecret { get; set; } = "";
     public string DesignerSecret { get; set; } = "";
@@ -62,6 +64,12 @@ public class BaseEntry
         int slash = Location.LastIndexOf('/');
         return slash > 0 ? "Srvr=\"" + Location[..slash].Replace("\"", "\"\"") + "\";Ref=\"" + Location[(slash + 1)..].Replace("\"", "\"\"") + "\";" : Location;
     }
+    // Resolve at launch so editing Enterprise never overwrites the separate Designer credentials.
+    public (bool Enabled, string User, string Secret) LoginFor(bool designer) =>
+        designer && !DesignerUsesEnterpriseLogin
+            ? (DesignerLogin, DesignerUser, DesignerSecret)
+            : (EnterpriseLogin, UserName, EnterpriseSecret);
+
     public BaseEntry Copy() => JsonSerializer.Deserialize<BaseEntry>(JsonSerializer.Serialize(this))!;
 }
 
@@ -90,6 +98,32 @@ public class Catalog
     public MigrationReport? Migration { get; set; }
     public List<ConfigurationSource> Configurations { get; set; } = new();
     public int FeatureMigrationVersion { get; set; }
+
+    public BaseEntry? PrepareStartupSelection()
+    {
+        if (string.IsNullOrEmpty(Settings.SelectedId)) return null;
+        var entry = Bases.FirstOrDefault(b => b.Id == Settings.SelectedId);
+        if (entry == null || entry.Version == "7.7" && !Settings.EnableLegacy77) return null;
+
+        // A search can leave the selected base inside a collapsed branch when the window closes.
+        var collapsed = Settings.CollapsedGroups;
+        if (entry.Favorite && (Settings.SelectedInFavorites ?? !collapsed.Contains("@favorites")))
+            collapsed.Remove("@favorites");
+        else
+        {
+            collapsed.Remove("@all");
+            for (var group = entry.Group; group.Length > 0;)
+            {
+                collapsed.Remove("group:" + group);
+                if (group is not ("@all" or "@favorites") && !group.StartsWith("group:", StringComparison.Ordinal))
+                    collapsed.Remove(group); // Earlier Linux catalogs stored bare group paths.
+                int slash = group.LastIndexOf('/');
+                if (slash < 0) break;
+                group = group[..slash];
+            }
+        }
+        return entry;
+    }
     public Catalog Copy() => JsonSerializer.Deserialize<Catalog>(JsonSerializer.SerializeToUtf8Bytes(this))!;
 }
 
@@ -182,6 +216,7 @@ public class Preferences
     public string DefaultFolder { get; set; } = "";
     public List<string> TemplateRoots { get; set; } = new();
     public string SelectedId { get; set; } = "";
+    public bool? SelectedInFavorites { get; set; }
     public string Theme { get; set; } = "Светло-серый";
     public int SelectionIntensity { get; set; } = 128;
     public List<ThemeDefinition> Themes { get; set; } = new();

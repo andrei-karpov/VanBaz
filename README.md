@@ -21,13 +21,13 @@
 
 ### Ubuntu / Debian x64
 
-[Скачать ВанБаз 0.24.3 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.3/VanBaz-0.24.3-linux-x64.tar.gz) · [Установка и перенос данных](README-LINUX.md)
+[Скачать ВанБаз 0.24.4 для Linux x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.4/VanBaz-0.24.4-linux-x64.tar.gz) · [Установка и перенос данных](README-LINUX.md)
 
 Нужен [.NET Runtime 10 для Linux x64](https://dotnet.microsoft.com/ru-ru/download/dotnet/10.0). Архив занимает около 9 МБ; среда .NET устанавливается отдельно. Клиент 1С также устанавливается отдельно.
 
 ### Windows x64
 
-[Скачать ВанБаз 0.24.3 для Windows x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.3/VanBaz-0.24.3-win-x64-portable.zip) · [Все релизы](https://github.com/andrei-karpov/VanBaz/releases)
+[Скачать ВанБаз 0.24.4 для Windows x64](https://github.com/andrei-karpov/VanBaz/releases/download/v0.24.4/VanBaz-0.24.4-win-x64-portable.zip) · [Все релизы](https://github.com/andrei-karpov/VanBaz/releases)
 
 Для запуска нужен **[.NET Desktop Runtime 8 для Windows x64](https://dotnet.microsoft.com/ru-ru/download/dotnet/8.0)**. На странице Microsoft выберите раздел «Среда выполнения рабочего стола .NET», затем установщик Windows x64. Если эта среда уже установлена, повторная установка не нужна.
 
@@ -36,6 +36,11 @@
 Чтобы обновиться, закройте ВанБаз и распакуйте новый ZIP в папку программы с заменой файлов. Папку `Data` сохраните: там находятся список баз и ваши настройки.
 
 Если вы уже распаковали прежний архив со встроенным .NET, распакуйте компактную сборку в новую папку и перенесите туда свою папку `Data`. Так файлы старой среды выполнения не останутся рядом с программой. Если пользуетесь ярлыком, укажите в нём новый путь к `VanBaz.exe`.
+
+## Что изменилось в 0.24.4
+
+- В Windows и Linux ВанБаз сразу показывает базу, выделенную при выходе. Стрелками **↑** и **↓** можно выбрать другую. Нажмите **Enter**, чтобы запустить 1С:Предприятие.
+- Конфигуратор может использовать те же данные для входа, что и Предприятие. В режиме «Специалист» или «Разработчик» выберите файловую или серверную базу и нажмите **Alt+Enter**. Откройте **3. Аутентификация** и в блоке **Конфигуратор** включите [**Как в 1С:Предприятии**](https://andrei-karpov.github.io/VanBaz/launch/#designer-login).
 
 ## Что изменилось в 0.24.3
 
